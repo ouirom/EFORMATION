@@ -21,8 +21,8 @@
     "lint": "npm run lint:backend && npm run lint:frontend",
     "lint:backend": "cd backend && npm run lint",
     "lint:frontend": "cd frontend && npm run lint",
-    "db:migrate": "cd backend && npm run migrate",
-    "db:seed": "cd backend && npm run seed"
+    "db:migrate": "cd backend && npm run migrate:latest",
+    "db:rollback": "cd backend && npm run migrate:rollback"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
