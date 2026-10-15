@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Eye, EyeOff, Loader2, ShieldAlert, Zap } from 'lucide-react'
+import { CalendarX, Eye, EyeOff, Loader2, ShieldAlert, Zap } from 'lucide-react'
+import { clearAccessExpiredMessage, peekAccessExpiredMessage } from '@/lib/sessionEnd'
 import { useToast } from '@/components/ui/use-toast'
 import { SessionReplacedBanner } from '@/components/auth/SessionReplacedBanner'
 import {
@@ -49,6 +50,9 @@ export default function ExternalLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [wrongPortal, setWrongPortal] = useState<string | null>(null)
+  // « Votre accès a expiré le … »: from a refused sign-in, or left by a session
+  // the server cut when the access end date passed (api.ts).
+  const [accessExpired, setAccessExpired] = useState<string | null>(() => peekAccessExpiredMessage() || null)
   const [quickLoading, setQuickLoading] = useState<string | null>(null)
   // Two-step sign-in: set once the password step passed and a code was emailed.
   const [twoFactor, setTwoFactor] = useState<TwoFactorChallenge | null>(null)
@@ -62,6 +66,10 @@ export default function ExternalLoginPage() {
       setWrongPortal(apiError.message)
       return
     }
+    if (apiError?.code === 'ACCESS_EXPIRED') {
+      setAccessExpired(apiError.message || t('external.login.accessExpiredFallback'))
+      return
+    }
     toast({
       title: t('login.errors.loginFailedTitle'),
       description: apiError?.message || error.message || t('login.errors.invalidCredentials'),
@@ -72,6 +80,8 @@ export default function ExternalLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setWrongPortal(null)
+    setAccessExpired(null)
+    clearAccessExpiredMessage()
     if (!formData.email || !formData.password) {
       toast({ title: tCommon('status.error'), description: t('login.errors.fillAllFields'), variant: 'destructive' })
       return
@@ -89,6 +99,8 @@ export default function ExternalLoginPage() {
 
   const handleQuickLogin = async (email: string, password: string) => {
     setWrongPortal(null)
+    setAccessExpired(null)
+    clearAccessExpiredMessage()
     setQuickLoading(email)
     setFormData({ email, password })
     try {
@@ -155,6 +167,15 @@ export default function ExternalLoginPage() {
           <form onSubmit={handleSubmit}>
             <CardContent className="space-y-4">
               <SessionReplacedBanner />
+              {accessExpired !== null && (
+                <div role="alert" data-testid="access-expired" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <CalendarX className="h-4 w-4 shrink-0" />
+                    {t('external.login.accessExpiredTitle')}
+                  </p>
+                  <p className="mt-1">{accessExpired || t('external.login.accessExpiredFallback')}</p>
+                </div>
+              )}
               {wrongPortal && (
                 <div role="alert" className={`rounded-lg p-3 text-sm text-foreground ${EXTERNAL_TINT_CLASS}`}>
                   <p className="flex items-center gap-2 font-semibold">

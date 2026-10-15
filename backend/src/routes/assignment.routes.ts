@@ -10,6 +10,7 @@ import { db, IS_PG } from '../database/db-helpers';
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { teamAssignmentClause, teamAssignmentClauseForUserRow } from '../utils/teamAssignment';
+import { externalEntityAssignmentClauseForUserRow } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -50,6 +51,7 @@ router.get('/', authenticate, authorize('admin', 'director', 'manager'), async (
                 WHEN ca.assignment_type = 'direction' THEN (SELECT name FROM directions WHERE id = ca.target_id AND tenant_id = ca.tenant_id)
                 WHEN ca.assignment_type = 'service' THEN (SELECT name FROM services WHERE id = ca.target_id AND tenant_id = ca.tenant_id)
                 WHEN ca.assignment_type = 'team' THEN (SELECT name FROM teams WHERE id = ca.target_id AND tenant_id = ca.tenant_id)
+                WHEN ca.assignment_type = 'external_entity' THEN (SELECT name FROM external_entities WHERE id = ca.target_id AND tenant_id = ca.tenant_id)
                 ELSE NULL
               END as target_name
        FROM course_assignments ca
@@ -97,7 +99,8 @@ router.post(
   [
     body('courseId').isInt(),
     body('lessonId').optional().isInt(),
-    body('assignmentType').isIn(['user', 'enterprise', 'subsidiary', 'direction', 'service', 'role', 'team']),
+    // 'external_entity': every active external of a partner entity, present and future.
+    body('assignmentType').isIn(['user', 'enterprise', 'subsidiary', 'direction', 'service', 'role', 'team', 'external_entity']),
     body('targetIds').isArray({ min: 1 }),
     body('targetRole').optional().trim(),
     body('isMandatory').optional().isBoolean(),
@@ -144,14 +147,17 @@ router.post(
           assignmentType === 'enterprise' ? 'enterprises' :
           assignmentType === 'subsidiary' ? 'subsidiaries' :
           assignmentType === 'direction' ? 'directions' :
-          assignmentType === 'service' ? 'services' : 'teams';
+          assignmentType === 'service' ? 'services' :
+          assignmentType === 'external_entity' ? 'external_entities' : 'teams';
 
         const placeholders = targetIds.map((_: any, i: number) => `@targetId${i}`).join(', ');
         const params: Record<string, any> = { tenantId: req.user!.tenantId };
         targetIds.forEach((id: any, i: number) => { params[`targetId${i}`] = id; });
 
+        // A partner entity must be active (and not deleted) to receive a new assignment.
+        const extraTargetFilter = assignmentType === 'external_entity' ? " AND status = 'active' AND deleted_at IS NULL" : '';
         const validTargets = await DatabaseService.query<{ id: number }>(
-          `SELECT id FROM ${targetTable} WHERE tenant_id = @tenantId AND id IN (${placeholders})`,
+          `SELECT id FROM ${targetTable} WHERE tenant_id = @tenantId AND id IN (${placeholders})${extraTargetFilter}`,
           params
         );
 
@@ -245,6 +251,7 @@ router.post(
                OR (ca.assignment_type = 'direction' AND u.direction_id = ca.target_id)
                OR (ca.assignment_type = 'service' AND u.service_id = ca.target_id)
                OR (ca.assignment_type = 'role' AND u.role = ca.target_role)
+               OR ${externalEntityAssignmentClauseForUserRow('ca', 'u')}
                OR ${teamAssignmentClauseForUserRow('ca', 'u')}
              )
              WHERE ca.id IN (${placeholders}) AND ca.tenant_id = @tenantId AND u.is_active = ${db.bool(true)} AND u.deleted_at IS NULL`,
@@ -395,6 +402,7 @@ router.get('/my-courses', authenticate, async (req: AuthRequest, res, next) => {
            OR (ca.assignment_type = 'direction' AND ca.target_id = @directionId)
            OR (ca.assignment_type = 'service' AND ca.target_id = @serviceId)
            OR (ca.assignment_type = 'role' AND ca.target_role = @userRole)
+           OR (ca.assignment_type = 'external_entity' AND ca.target_id = @externalEntityId)
            OR ${teamAssignmentClause('ca', 'userId', 'enterpriseId', 'directionId', 'serviceId', 'subsidiaryId')}
          )
        ORDER BY ca.is_mandatory DESC, ca.due_date ASC`,
@@ -406,6 +414,7 @@ router.get('/my-courses', authenticate, async (req: AuthRequest, res, next) => {
         directionId: directionId || 0,
         serviceId: serviceId || 0,
         userRole,
+        externalEntityId: req.user!.externalEntityId || 0,
       }
     );
 

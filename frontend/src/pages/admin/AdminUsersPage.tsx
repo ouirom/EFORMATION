@@ -152,6 +152,9 @@ export default function AdminUsersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  // External participants have their own page (Administration > Intervenants
+  // externes): staff only unless asked, or when filtering on the 'externe' role.
+  const [includeExternals, setIncludeExternals] = useState(false)
   const [page, setPage] = useState(1)
 
   // Debounce the search box before it enters the server-side query key -- without
@@ -165,7 +168,7 @@ export default function AdminUsersPage() {
   // Any filter change invalidates whatever page we were on.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, roleFilter, statusFilter])
+  }, [debouncedSearch, roleFilter, statusFilter, includeExternals])
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [pendingNotification, setPendingNotification] = useState<PendingNotification | null>(null)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -206,11 +209,12 @@ export default function AdminUsersPage() {
   })
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['admin-users', { search: debouncedSearch, role: roleFilter, status: statusFilter, page }],
+    queryKey: ['admin-users', { search: debouncedSearch, role: roleFilter, status: statusFilter, includeExternals, page }],
     queryFn: () => api.users.list({
       search: debouncedSearch,
       role: roleFilter !== 'all' ? roleFilter : undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
+      includeExternals: includeExternals ? 'true' : undefined,
       page,
     }),
     // Keep the previous page's data (and the mounted <input>) on screen while a
@@ -540,12 +544,16 @@ export default function AdminUsersPage() {
     active: t('users.statuses.active'),
     suspended: t('users.statuses.suspended'),
     deactivated: t('users.statuses.deactivated'),
+    invited: t('users.statuses.invited'),
+    expired: t('users.statuses.expired'),
   }
   const statusColors: Record<string, string> = {
     pending: 'bg-amber-100 text-amber-800',
     active: 'bg-green-100 text-green-800',
     suspended: 'bg-orange-100 text-orange-800',
     deactivated: 'bg-red-100 text-red-800',
+    invited: 'bg-sky-100 text-sky-800',
+    expired: 'bg-zinc-200 text-zinc-800',
   }
 
   // Exports exactly the currently filtered/loaded list (search/role/status), not a
@@ -852,6 +860,16 @@ export default function AdminUsersPage() {
             <SelectItem value="deactivated">{t('users.statuses.deactivated')}</SelectItem>
           </SelectContent>
         </Select>
+        <label className="flex items-center gap-2 text-sm whitespace-nowrap" title={t('users.filters.includeExternalsHint')}>
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={includeExternals || roleFilter === 'externe'}
+            disabled={roleFilter === 'externe'}
+            onChange={(e) => setIncludeExternals(e.target.checked)}
+          />
+          {t('users.filters.includeExternals')}
+        </label>
       </div>
 
       {/* Users Table */}

@@ -75,6 +75,22 @@ export interface TenantPlatformSettings {
   privacyContactEmail: string;
   /** "Mentions légales", shown on the public /legal page. */
   legalNotice: string;
+
+  // External participants (role 'externe') -- Administration > Organisation > Intervenants externes
+  /** The external portal accepts access requests (/external/register). */
+  externalSelfRegistration: boolean;
+  /** Lowercase domains an external may request access with; empty = any. */
+  externalAllowedEmailDomains: string[];
+  /** Lowercase domains refused for externals (e.g. public webmails). */
+  externalBlockedEmailDomains: string[];
+  /** Access granted on approval/invitation, in days; 0 = unlimited. */
+  externalDefaultAccessDays: number;
+  /** "Your access ends soon" email, days before the end date; 0 = off. */
+  externalExpiryReminderDays: number;
+  /** Self-registered externals wait for an admin; false = active at once (with the default end date). */
+  externalRequireApproval: boolean;
+  /** The registration form offers « Mon entité n'est pas dans la liste » (a proposed partner entity). */
+  externalAllowEntityProposal: boolean;
 }
 
 export const LEADERBOARD_SCOPES = ['organization', 'direction', 'service', 'hidden'] as const;
@@ -123,6 +139,13 @@ export const DEFAULT_PLATFORM_SETTINGS: TenantPlatformSettings = {
   privacyPolicyUrl: '',
   privacyContactEmail: '',
   legalNotice: '',
+  externalSelfRegistration: true,
+  externalAllowedEmailDomains: [],
+  externalBlockedEmailDomains: [],
+  externalDefaultAccessDays: 90,
+  externalExpiryReminderDays: 7,
+  externalRequireApproval: true,
+  externalAllowEntityProposal: true,
 };
 
 type SettingKey = keyof TenantPlatformSettings;
@@ -179,6 +202,13 @@ export const SETTING_SPECS: SettingSpec[] = [
   { key: 'privacyPolicyUrl', column: 'privacy_policy_url', kind: 'url' },
   { key: 'privacyContactEmail', column: 'privacy_contact_email', kind: 'email' },
   { key: 'legalNotice', column: 'legal_notice', kind: 'text', max: 20_000 },
+  { key: 'externalSelfRegistration', column: 'external_self_registration', kind: 'bool' },
+  { key: 'externalAllowedEmailDomains', column: 'external_allowed_email_domains', kind: 'domains' },
+  { key: 'externalBlockedEmailDomains', column: 'external_blocked_email_domains', kind: 'domains' },
+  { key: 'externalDefaultAccessDays', column: 'external_default_access_days', kind: 'int', min: 0, max: 3650 },
+  { key: 'externalExpiryReminderDays', column: 'external_expiry_reminder_days', kind: 'int', min: 0, max: 90 },
+  { key: 'externalRequireApproval', column: 'external_require_approval', kind: 'bool' },
+  { key: 'externalAllowEntityProposal', column: 'external_allow_entity_proposal', kind: 'bool' },
 ];
 
 export const SUPPORTED_LANGUAGES = ['fr', 'en'];
@@ -209,6 +239,13 @@ export function isEmailDomainAllowed(email: string, allowedDomains: string[]): b
   if (allowedDomains.length === 0) return true;
   const domain = email.split('@').pop()?.trim().toLowerCase() || '';
   return allowedDomains.includes(domain);
+}
+
+/** Whether `email` belongs to one of `blockedDomains` (never when the list is empty). */
+export function isEmailDomainBlocked(email: string, blockedDomains: string[]): boolean {
+  if (blockedDomains.length === 0) return false;
+  const domain = email.split('@').pop()?.trim().toLowerCase() || '';
+  return blockedDomains.includes(domain);
 }
 
 // Any character other than a letter or a digit (the old list rejected "-", "_", "€"...).
@@ -299,7 +336,12 @@ export class TenantSettingsService {
       { tenantId }
     );
     const row = rows[0];
-    const value = { ...DEFAULT_PLATFORM_SETTINGS, allowedEmailDomains: [] } as Record<string, unknown>;
+    const value = {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      allowedEmailDomains: [],
+      externalAllowedEmailDomains: [],
+      externalBlockedEmailDomains: [],
+    } as Record<string, unknown>;
     if (row) {
       for (const spec of SETTING_SPECS) {
         value[spec.key] = readSetting(spec, row[spec.column]);

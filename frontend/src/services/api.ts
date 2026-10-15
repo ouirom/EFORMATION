@@ -1,6 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import i18n from '@/i18n';
-import { endReplacedSession } from '@/lib/sessionEnd';
+import { endExpiredAccess, endReplacedSession } from '@/lib/sessionEnd';
 
 // Utilise le proxy Vite (chemin relatif) pour éviter les problèmes CORS
 // En prod, définir VITE_API_URL=https://api.example.com/api/v1
@@ -206,6 +206,10 @@ export async function refreshAccessToken(): Promise<string> {
       if (error?.response?.data?.error?.code === 'SESSION_REPLACED') {
         endReplacedSession();
       }
+      // The account's access end date passed (external participants).
+      if (error?.response?.data?.error?.code === 'ACCESS_EXPIRED') {
+        endExpiredAccess(error.response.data.error.message);
+      }
       throw error;
     }
 
@@ -241,6 +245,18 @@ api.interceptors.response.use(
     // refresh can bring this session back -- sign out with the explanation.
     if (error.response?.status === 401 && error.response?.data?.error?.code === 'SESSION_REPLACED') {
       endReplacedSession();
+      return Promise.reject(error);
+    }
+
+    // The account's access ended (external participants): no refresh can help
+    // -- back to the sign-in page, which says since when. A sign-in attempt
+    // answers the same code: the page shows it itself.
+    if (
+      error.response?.status === 401 &&
+      error.response?.data?.error?.code === 'ACCESS_EXPIRED' &&
+      !isSignInCall(originalRequest?.url)
+    ) {
+      endExpiredAccess(error.response.data.error.message);
       return Promise.reject(error);
     }
 

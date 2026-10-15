@@ -3,9 +3,12 @@
     "login": {
       "title": "Login",
       "tips": [
-        "Sign in with the email and password provided by your organization.",
+        "Sign in with the email and password provided by your organization (\"Local\" tab).",
         "Use \"Forgot password?\" if you can't sign in.",
-        "You can also sign in with Google or Microsoft if your organization has enabled it."
+        "The \"SSO\" and \"LDAP\" tabs let you sign in with Microsoft, Google or your company directory, if your organization has enabled them.",
+        "If two-step verification is on, a 6-digit code is emailed to you after your password. It is valid for 10 minutes; \"Resend code\" sends a new one and the previous one stops working.",
+        "If your organization allows only one active session, signing in on another device signs out the first one, which shows a message explaining why. If it wasn't you, change your password.",
+        "External participant (consultant, contractor, partner)? Use the \"Go to the external area\" link at the bottom of the page."
       ]
     },
     "register": {
@@ -35,7 +38,8 @@
       "tips": [
         "See your progress, learning time, and badges at a glance.",
         "The catalog at the bottom of the page lists your in-progress, mandatory, and recommended courses.",
-        "Click \"Continue\" to resume a course where you left off."
+        "Click \"Continue\" to resume a course where you left off.",
+        "The leaderboard only compares the organization's staff; it is not shown to external participants."
       ]
     },
     "courses": {
@@ -178,7 +182,10 @@
       "title": "My profile",
       "tips": [
         "Edit your personal information and profile picture.",
-        "Notification preferences are managed from \"Settings\", accessible via your avatar menu in the top right."
+        "Notification preferences are managed from \"Settings\", accessible via your avatar menu in the top right.",
+        "\"Security\" tab: \"Signed-in devices\" lists the browsers signed in to your account (device, IP, last activity). Sign out a device you don't recognize, or use \"Sign out all other devices\".",
+        "If your organization offers it, turn two-step verification on or off: at each password sign-in, a 6-digit code is emailed to you. When it is mandatory, it can't be turned off.",
+        "If your organization allows only one active session, signing in on another device automatically signs out this one."
       ]
     },
     "settings": {
@@ -208,14 +215,27 @@
         "Track the progress of team members directly reporting to you (you only see hierarchy levels below yours, never your peers or superiors).",
         "As a supervisor, your team is limited to the agents explicitly assigned to you (\"Users\" page, \"Direct supervisor\" field) — not the whole department.",
         "The \"Overdue mandatory courses\" card sums up mandatory assignments past their due date for your team.",
-        "Enable \"Periodic report\" to automatically receive, in-app and/or by email, a summary of your team's progress (daily or weekly frequency, day of your choice)."
+        "Enable \"Periodic report\" to automatically receive, in-app and/or by email, a summary of your team's progress (daily or weekly frequency, day of your choice).",
+        "External participants never appear in a team nor in the periodic report: their partner entity's referent follows them."
+      ]
+    },
+    "myExternals": {
+      "title": "External participants (referent)",
+      "tips": [
+        "You are the internal referent of one or more partner entities: this page only lists their external participants, by tab (pending requests, invitations, active, expired / deactivated), and the \"Partner entities\" tab (read only: details, participants, progress, certificates).",
+        "Approve or reject the access requests of your entities (rejecting asks for a reason sent to the requester). Requests proposing a new entity are handled by the administrators.",
+        "\"Invite a participant\" creates their account in one of your entities and sends them a link to choose their password.",
+        "End of access: you can set, extend or reactivate an access up to the organization's default duration from today (the limit date is shown in each window). To go further or remove the end of access, ask an administrator.",
+        "Each row's menu also lets you view details, edit, force sign-out, send a password reset link or deactivate. All your actions are recorded.",
+        "You receive your entities' new requests, the daily digest of accesses ending soon or expired, and your participants' overdue mandatory course alerts. The top of the page shows their key figures for the month."
       ]
     },
     "adminHome": {
       "title": "Analytics (administration)",
       "tips": [
         "Overview of the platform's usage and engagement statistics.",
-        "Switch between the user workspace and administration via the button at the top of the sidebar."
+        "Switch between the user workspace and administration via the button at the top of the sidebar.",
+        "The figures shown (users, enrollments, completion, certificates…) leave the external participants out."
       ]
     },
     "adminAnalytics": {
@@ -223,7 +243,8 @@
       "tips": [
         "Track key metrics: active users, courses taken, completion rate.",
         "Use the period selector to adjust the analysis range.",
-        "The \"Lesson drop-off\" tab shows, for a given course, the percentage of learners who reach each lesson — useful for spotting where they drop off."
+        "The \"Lesson drop-off\" tab shows, for a given course, the percentage of learners who reach each lesson — useful for spotting where they drop off.",
+        "Indicators, rankings and charts cover the staff only: external participants have their own figures in External participants and their dedicated reports."
       ]
     },
     "adminUsers": {
@@ -237,7 +258,9 @@
         "For an agent, the \"Direct supervisor\" field assigns them a specific supervisor: that supervisor will only see agents explicitly assigned to them in \"My Team\", not the whole department.",
         "External and Intern are user types with exactly the same permissions as Agent — they only allow distinguishing external contractors and interns from employees in lists and reports.",
         "Status: \"Pending\" (self-service registration not yet activated), \"Active\", \"Suspended\" (by an admin, or automatically for inactivity), and \"Deactivated\". Each row's action menu allows activating, suspending, reactivating, or deactivating an account.",
-        "The \"Automatic suspension for inactivity\" card (admin only) sets, per account type, after how many days without login an active account is automatically suspended."
+        "The \"Automatic suspension for inactivity\" card (admin only) sets, per account type, after how many days without login an active account is automatically suspended.",
+        "An account blocked after too many wrong passwords shows the \"Locked\" badge: its action menu offers \"Unlock\". \"Force sign-out\" immediately closes all its sessions, on all its devices, and invalidates its pending password reset links.",
+        "External participants are hidden by default: they are managed in Administration > External participants (requests, invitations, end of access). Tick \"Include external participants\" or filter on the \"External\" role to see them here."
       ]
     },
     "adminCourses": {
@@ -246,7 +269,8 @@
         "Create new courses with the \"New course\" button.",
         "Publish or unpublish a course, and edit its status directly in the edit form.",
         "Use \"Manage content\" to add modules, lessons, and quizzes.",
-        "The action menu also lets you duplicate or delete a course."
+        "The action menu also lets you duplicate or delete a course.",
+        "\"Visible to external participants\" (edit form) opens the course to external participants; an \"Externals\" badge flags it in the list. By default externals see no course, except those they are already enrolled in or that are assigned to them."
       ]
     },
     "adminCourseEdit": {
@@ -264,7 +288,8 @@
         "Assign mandatory or recommended courses to users, departments, or divisions.",
         "You can also assign a course to a team (\"Teams\" page): all its members automatically inherit it, whether they're users, companies, divisions, or departments.",
         "Set a due date for mandatory courses.",
-        "Automatic reminders are sent to the learner before and after the due date; if the course remains overdue, their manager is notified."
+        "Automatic reminders are sent to the learner before and after the due date; if the course stays late, their manager is notified (for an external participant, the administrators are).",
+        "\"Partner entity\" target: the course is assigned to every active external participant of the entity, including those who join it later, and becomes accessible to them even if it is not \"Visible to external participants\"."
       ]
     },
     "adminTeams": {
@@ -325,16 +350,27 @@
     "adminReports": {
       "title": "Reports",
       "tips": [
-        "Generate reports on course progress and compliance.",
-        "Export data for your reporting needs."
+        "Choose the period in the \"Period\" bar: last 7 or 30 days, this month, last month, this quarter, this year, all time, or custom dates. It applies to all previews and exports, and your choice is remembered.",
+        "Under each report, \"Period applies to\" states which date is used (enrollment, attempt, award, issue date…).",
+        "\"Preview\" shows the report in the page: sort by column, filter with the search box or the column header filters (for numbers: 5, >50, <=10 or 10-20), then export only the filtered rows as CSV.",
+        "\"Export\" or \"Generate a report\" opens the generation window: type, report language (French or English), format (PDF, Excel or CSV) and period, the same as the page's.",
+        "The indicators at the top of the page (users, courses, enrollments, completion, average time, certificates) give an overview, independent of the chosen period.",
+        "The \"Staff\" reports only count the organization's staff: external participants are left out (the activity log keeps everybody). So do the indicators at the top of the page.",
+        "\"External participants\": three dedicated reports, for administrators and internal referents (limited to their entities): progress by partner entity (period: enrollment date, current headcounts), participants' certificates (period: issue date) and accesses ending (period: end-of-access date; \"all time\" lists the active accesses to come, with the days left and the referent)."
       ]
     },
     "adminOrganization": {
       "title": "Organization",
       "tips": [
-        "Manage your organization's structure: companies, divisions, and departments.",
-        "These affiliations are used to target course assignments and also determine what each manager/director can see in \"My Team\".",
-        "To create the entire hierarchy at once from an Excel file, use the \"Data import\" page."
+        "The tabs group the settings: General, Platform (modules, language and time zone), Access & security, Learning, External participants, Structure, Integrations, Compliance and History. Each setting shows its default value (\"Reset\" to go back to it); remember to \"Save\".",
+        "General: \"Edit\" changes the organization's name, contact details, logo and colors, also shown on the sign-in page. There you also choose the side menu color, with a preview and a warning if the text becomes hard to read, and the colors of the external participants space.",
+        "Access & security: password rules (length, complexity, renewal), lockout after several failures, sign-out after inactivity, maximum sign-in duration and a single active session per user, approval of new sign-ups and allowed email domains.",
+        "Sign-in protection: two-step verification by email code (off, optional or mandatory) and an email alert on sign-in from a new device, with a \"This wasn't me\" link that closes all the account's sessions.",
+        "Learning: default quiz passing score and attempts, reminders and follow-ups for assigned courses, certificate expiry reminders, badges, experience points and leaderboard. Compliance: activity log retention, anonymization of deleted accounts, privacy policy, DPO contact and legal notice.",
+        "\"External participants\" tab: open or close self-service access requests for externals, require administrator approval or not, allow or not proposing a partner entity missing from the list, restrict email domains (allowed / refused), set the default access duration (0 = no limit) and how many days before the end of access a reminder is sent (0 = none).",
+        "Structure: enterprise → subsidiary → department → team (the subsidiary is optional). These affiliations are used to target course assignments and determine what each manager/director sees in \"My Team\".",
+        "\"Copy structure to…\" (on a subsidiary) copies its departments and teams to another subsidiary, with a preview before you confirm; only the structure is copied, not members, heads, assignments or user groups. To create the whole hierarchy from Excel, use the \"Data import\" page.",
+        "Integrations: shortcuts to the email (SMTP), SSO & directory, video conferencing, recording and import settings. History: changes to settings, SSO and structure, with their author."
       ]
     },
     "adminImport": {
@@ -390,6 +426,80 @@
       "tips": [
         "No specific help is available for this screen.",
         "Use \"All topics\" below to browse help for other pages."
+      ]
+    },
+    "adminExternals": {
+      "title": "External participants",
+      "tips": [
+        "This page gathers the people from outside the organization (role \"external\"); they no longer appear in Users unless you tick \"Include external participants\".",
+        "\"Pending requests\": requests made from the external participants area. Approve or reject one, or tick several to handle them at once. Rejecting asks for a reason, emailed to the requester; the request is removed and the person can apply again.",
+        "When approving, choose the end of access (default: the duration set in Organization > External participants). If the requester proposed an entity missing from the list (\"Proposed: …\"), create it in one click or link them to an existing partner entity; a request without an entity is not approved. The participant is notified by email.",
+        "\"Invite a participant\" creates the account in the chosen partner entity (required) and sends a personal link, valid 7 days and single use, to choose the password. The \"Invitations\" tab lets you resend (the previous link stops working) or cancel an invitation.",
+        "\"Active\": partner entity, job title, last sign-in, course progress and end of access (orange when it is near). Each row's menu lets you view details, edit (including changing the partner entity), extend (+30, +90 days or a date), force sign-out, send a password reset link or deactivate.",
+        "End of access: from that date sign-in is refused (\"Your access expired on …\") and open sessions are cut. The participant gets a reminder a few days before, and their entity's referent (otherwise the administrators) receives a daily digest.",
+        "\"Expired / deactivated\": reactivate an access by giving it a new end of access (not possible while its partner entity is deactivated). Search by name or email and filter by partner entity (or \"No partner entity\") in every tab.",
+        "\"Partner entities\": the firms, contractors, partners and training bodies the participants come from. Create or edit an entity (type, contact, contract reference, notes); each shows how many participants are active, pending and expired, and \"Details\" lists its participants, their progress and certificates.",
+        "Only the names of active entities appear in the access request form. Deactivating an entity also deactivates all its participants (active, invited, pending) and signs them out, after a confirmation showing how many; reactivating it does not reactivate people, who are reactivated one by one.",
+        "At the top of the page, the key figures of the external participants: pending requests, invitations, active (and accesses ending soon), expired / deactivated, active partner entities, courses completed and certificates earned since the 1st of the month. They are separate from the staff statistics (Analytics, Reports, My team), which no longer count externals.",
+        "Internal referent: in a partner entity's form, choose (search by name or email) an administrator, director, manager or supervisor. They manage that entity's participants from \"My space > External participants\": approve or reject their requests, invite them, extend their access (at most the organization's default duration from today), deactivate, reactivate, force sign-out, see their progress and certificates. They neither create nor edit entities and do not handle requests proposing a new entity. Their actions are recorded in the activity log. The new referent is told (notification and email) as soon as they are appointed; the previous one gets a notification saying they are no longer referent.",
+        "Notifications: new access requests, the daily end-of-access digest and a participant's overdue mandatory courses go to their entity's referent; without a referent (or for a request proposing a new entity), to the administrators."
+      ]
+    },
+    "externalActivate": {
+      "title": "Activate your access",
+      "tips": [
+        "This page opens from the invitation link received by email. Choose a password that follows the rules shown, then confirm it.",
+        "The link is valid 7 days and works once. If it expired or was replaced by a new invitation, ask your contact for another one.",
+        "Once activated, sign in from the external participants area with your email address. Your access may have an end date set by the organization."
+      ]
+    },
+    "externalLogin": {
+      "title": "External participant sign-in",
+      "tips": [
+        "This area is reserved for external participants (consultants, contractors, partners, guest trainers). Sign in with the email address used for your access request or your invitation.",
+        "Are you an employee of the organization? Your account is refused here: use the \"Employee area\".",
+        "Your access may be time-limited. After the end date, sign-in is refused (\"Access expired\"): contact your point of contact to have it extended.",
+        "If two-step verification is on, a 6-digit code is emailed to you after your password (valid for 10 minutes).",
+        "No access yet? Click \"Request access\" to send a request."
+      ]
+    },
+    "externalRegister": {
+      "title": "External access request",
+      "tips": [
+        "This form is reserved for external participants. Employees of the organization don't request access here: they sign in from the employee area.",
+        "Give your first and last name, your email (preferably your work one) and a password; job title and phone are optional.",
+        "Pick your entity (firm, company, training body…) from the list by typing its name. If it is missing, click \"My entity is not in the list\" and type its name: the administrator will add it when approving your request (if the organization allows it).",
+        "Your request is reviewed by the organization (your contact person or an administrator): you get an email as soon as it is approved, or refused with the reason. If the organization doesn't require approval, your access is active right away.",
+        "The access granted may have an end date set by the organization, and some email domains may be refused."
+      ]
+    },
+    "notMe": {
+      "title": "Wasn't you?",
+      "tips": [
+        "This page opens from the \"This wasn't me\" link in the alert email sent when your account signs in from an unusual device, browser or network.",
+        "\"Secure my account\" closes every open session on your account, on all devices, then has you choose a new password.",
+        "If it was you, click \"It was me\": nothing is changed.",
+        "The link works only once and eventually expires. If it no longer works and you think your account is compromised, use \"Forgot password?\" on the sign-in page."
+      ]
+    },
+    "adminConnections": {
+      "title": "Sign-ins",
+      "tips": [
+        "Follow your organization's sign-in events: successful sign-ins, failures, account lockouts, two-step verification codes, sign-outs and new-device alerts.",
+        "Filter by user (name or email), by period (24 hours to 90 days) and by result. The \"Origin\" column shows the IP address and browser.",
+        "The \"Suspicious IPs\" box lists addresses with at least 5 failed sign-ins over the last 24 hours; \"Show failures\" displays those failures in the list.",
+        "A row's sign-out button forces the user out on all their devices; their pending password reset links stop working.",
+        "Administrators only. To unlock a locked account, use \"Unlock\" in the action menu of the Users page."
+      ]
+    },
+    "adminSsoSettings": {
+      "title": "SSO & directory",
+      "tips": [
+        "Set up your organization's sign-in with Microsoft Entra ID (Azure AD), Google Workspace or your LDAP / Active Directory. Tick \"Offer … sign-in\" for each method to show on the sign-in page.",
+        "For Microsoft and Google, copy the \"Redirect URI to register\" and enter it exactly as is in the application created with the provider.",
+        "For the directory, \"Test the connection\" checks the server and the service account with the values entered.",
+        "Each method's badge shows whether it uses your configuration (\"Active\"), the platform default (\"Platform (default)\") or none (\"Inactive\").",
+        "On first sign-in, a learner account is created in your organization (within the allowed email domains). Microsoft / Google sign-ins don't ask for the two-step verification code."
       ]
     }
   }

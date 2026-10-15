@@ -5,6 +5,7 @@ import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { AIService } from '../services/ai.service';
 import { db, IS_PG } from '../database/db-helpers';
+import { andExternalCourseCondition, guardExternalCatalog } from '../services/external-catalog.service';
 import { SUPPORTED_LANGUAGES } from '../data/appUsageGuide';
 import { parsePagination } from '../utils/pagination';
 
@@ -187,6 +188,8 @@ router.get('/recommendations/courses', authenticate, async (req: AuthRequest, re
       completedCourses,
       preferences: userPrefs[0] || {},
       limit,
+      // External participants: only courses of their reserved catalogue.
+      courseFilter: andExternalCourseCondition('c', req.user),
     });
 
     // Log recommendation -- ai_recommendations only has a single JSONB
@@ -282,6 +285,9 @@ router.post(
     body('lessonId').optional().isInt(),
     body('language').optional().isIn(SUPPORTED_LANGUAGES),
   ],
+  // External participants can't pull a hidden course/lesson in as context.
+  guardExternalCatalog('course', 'body', 'courseId'),
+  guardExternalCatalog('lesson', 'body', 'lessonId'),
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);

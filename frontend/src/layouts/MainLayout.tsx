@@ -13,6 +13,7 @@ import { ProductTour } from '@/components/ProductTour'
 import { openGlobalHelp } from '@/lib/globalHelpEvent'
 import { userTourSteps, adminTourSteps } from '@/lib/tourSteps'
 import { adminSectionNavItems, canAccessAdmin, userSpaceNavItems } from '@/lib/navigation'
+import { useExternalReferent } from '@/hooks/useExternalReferent'
 import { useOrganization, useTenantDefaultLanguage, useTenantFeatures } from '@/lib/tenantSettings'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -61,7 +62,10 @@ export default function MainLayout() {
   const isExternal = user?.role === 'externe'
   const isAdminSection = location.pathname.startsWith('/admin')
   const modules = useTenantFeatures()
-  const navItems = isAdminSection ? adminSectionNavItems(user?.role, modules) : userSpaceNavItems(user?.role, modules)
+  const externalReferent = useExternalReferent()
+  const navItems = isAdminSection
+    ? adminSectionNavItems(user?.role, modules)
+    : userSpaceNavItems(user?.role, modules, { externalReferent })
   const tourSection = isAdminSection ? 'admin' : 'main'
   const tourSteps = isAdminSection ? adminTourSteps : userTourSteps
 

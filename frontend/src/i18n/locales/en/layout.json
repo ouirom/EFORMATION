@@ -11,7 +11,8 @@
     "blog": "Blog",
     "aiTutor": "AI Assistant",
     "search": "Search",
-    "myTeam": "My team"
+    "myTeam": "My team",
+    "myExternals": "External participants"
   },
   "adminNav": {
     "analytics": "Analytics",
@@ -34,7 +35,8 @@
     "logs": "Audit logs",
     "platform": "Platform",
     "sso": "SSO & directory",
-    "connections": "Sign-ins"
+    "connections": "Sign-ins",
+    "externals": "External participants"
   },
   "sectionToggle": {
     "userSpace": "User space",

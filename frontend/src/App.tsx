@@ -21,6 +21,7 @@ import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import NotMePage from '@/pages/auth/NotMePage';
 import { FeatureGate } from '@/components/FeatureGate';
 import SSOCallbackPage from '@/pages/auth/SSOCallbackPage'
+import { peekAccessExpiredMessage } from '@/lib/sessionEnd';
 const VerifyCertificatePage = lazy(() => import('@/pages/auth/VerifyCertificatePage'));
 
 // Main Pages -- lazy: each becomes its own chunk, only fetched when visited
@@ -68,6 +69,8 @@ const AdminLiveKitSettingsPage = lazy(() => import('@/pages/admin/AdminLiveKitSe
 const AdminRecordingSettingsPage = lazy(() => import('@/pages/admin/AdminRecordingSettingsPage'));
 const AdminLogsPage = lazy(() => import('@/pages/admin/AdminLogsPage'));
 const AdminConnectionsPage = lazy(() => import('@/pages/admin/AdminConnectionsPage'));
+const AdminExternalsPage = lazy(() => import('@/pages/admin/AdminExternalsPage'));
+const ExternalActivatePage = lazy(() => import('@/pages/auth/ExternalActivatePage'));
 const AdminPlatformPage = lazy(() => import('@/pages/admin/AdminPlatformPage'));
 
 // Quiz Pages (named exports)
@@ -93,7 +96,9 @@ function ProtectedRoute({ children, roles }: { children: React.ReactNode; roles?
     // read by AuthContext's applySession(), same convention as api.ts's 401
     // interceptor and MainLayout's idle-timeout handler.
     sessionStorage.setItem('postLoginRedirect', location.pathname + location.search);
-    return <Navigate to="/login" replace />;
+    // An external participant whose access just ended (api.ts endExpiredAccess)
+    // goes back to the external portal, which says why.
+    return <Navigate to={peekAccessExpiredMessage() !== null ? '/external/login' : '/login'} replace />;
   }
 
   if (roles && user && !roles.includes(user.role)) {
@@ -115,6 +120,7 @@ function App() {
           {/* External participants (role 'externe') have their own sign-in and access request */}
           <Route path="/external/login" element={<ExternalLoginPage />} />
           <Route path="/external/register" element={<ExternalRegisterPage />} />
+          <Route path="/external/activate" element={<ExternalActivatePage />} />
 
           {/* Auth Routes */}
           <Route element={<AuthLayout />}>
@@ -160,6 +166,8 @@ function App() {
             <Route path="/ai-tutor" element={<AITutorPage />} />
             <Route path="/content-upload" element={<ContentUploadPage />} />
             <Route path="/my-team" element={<MyTeamPage />} />
+            {/* « Intervenants externes » of an internal referent (their partner entities only; the API decides). */}
+            <Route path="/my-externals" element={<ProtectedRoute roles={['director', 'manager', 'supervisor', 'admin', 'super_admin']}><AdminExternalsPage /></ProtectedRoute>} />
           </Route>
 
           {/* Admin Routes */}
@@ -173,6 +181,7 @@ function App() {
           >
             <Route index element={<AdminAnalyticsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="externals" element={<ProtectedRoute roles={['super_admin', 'admin']}><AdminExternalsPage /></ProtectedRoute>} />
             <Route path="courses" element={<AdminCoursesPage />} />
             <Route path="courses/:id/edit" element={<AdminCourseEditPage />} />
             <Route path="assignments" element={<AdminAssignmentsPage />} />

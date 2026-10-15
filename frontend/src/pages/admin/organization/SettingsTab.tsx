@@ -97,7 +97,7 @@ export function SettingsTab({ groups, settings, defaults }: SettingsTabProps) {
       const option = field.options?.find((o) => o.value === value)
       return option?.labelKey ? t(option.labelKey) : option?.label ?? String(value)
     }
-    if (field.type === 'domains') return (Array.isArray(value) ? value : []).length ? value.map((d: string) => '@' + d).join(', ') : t('organization.security.anyDomain')
+    if (field.type === 'domains') return (Array.isArray(value) ? value : []).length ? value.map((d: string) => '@' + d).join(', ') : t(field.emptyLabelKey ?? 'organization.security.anyDomain')
     if (value === '' || value === null || value === undefined) return t('organization.tabs.empty')
     return String(value)
   }

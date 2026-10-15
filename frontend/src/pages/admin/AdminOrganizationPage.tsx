@@ -33,11 +33,11 @@ import { IntegrationsTab } from './organization/IntegrationsTab'
 import { HistoryTab } from './organization/HistoryTab'
 import { ExternalThemeContrastWarnings, ExternalThemeFields, ExternalThemePreview } from './organization/ExternalThemeFields'
 import { SidebarColorFields, SidebarColorPreview, SidebarContrastWarnings } from './organization/SidebarColorFields'
-import { COMPLIANCE_GROUPS, LEARNING_GROUPS, PLATFORM_GROUPS, SECURITY_GROUPS } from './organization/settingsFields'
+import { COMPLIANCE_GROUPS, EXTERNAL_GROUPS, LEARNING_GROUPS, PLATFORM_GROUPS, SECURITY_GROUPS } from './organization/settingsFields'
 
 // Tabs of the organization settings page; the active one is kept in ?tab= so it
 // survives a reload and can be linked to (e.g. ?tab=structure).
-const TABS = ['general', 'platform', 'security', 'learning', 'structure', 'integrations', 'compliance', 'history'] as const
+const TABS = ['general', 'platform', 'security', 'learning', 'externals', 'structure', 'integrations', 'compliance', 'history'] as const
 type TabKey = (typeof TABS)[number]
 import { fileService } from '@/services/file.service'
 import { formatDate } from '@/lib/utils'
@@ -426,6 +426,9 @@ export default function AdminOrganizationPage() {
         </TabsContent>
         <TabsContent value="learning" className="mt-6">
           <SettingsTab groups={LEARNING_GROUPS} settings={organization.settings} defaults={organization.settingsDefaults} />
+        </TabsContent>
+        <TabsContent value="externals" className="mt-6">
+          <SettingsTab groups={EXTERNAL_GROUPS} settings={organization.settings} defaults={organization.settingsDefaults} />
         </TabsContent>
         <TabsContent value="structure" className="mt-6">
           <StructureTab />

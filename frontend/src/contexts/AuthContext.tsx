@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, setAuthToken, clearAuthToken } from '@/services/api';
-import { clearSessionReplacedFlag } from '@/lib/sessionEnd';
+import { clearAccessExpiredMessage, clearSessionReplacedFlag } from '@/lib/sessionEnd';
 
 interface User {
   id: number;
@@ -16,6 +16,8 @@ interface User {
   /** External participants (role 'externe'): the company they come from. */
   externalCompany?: string | null;
   jobTitle?: string | null;
+  /** Internal referent of at least one partner entity (GET /auth/me only). */
+  isExternalReferent?: boolean;
 }
 
 interface LoginOptions {
@@ -108,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(userData);
     // Signed in again: the "signed out by another device" banner has served.
     clearSessionReplacedFlag();
+    clearAccessExpiredMessage();
     // If this login followed a session-timeout logout, return to the page the
     // user was on instead of dumping them back on the generic dashboard.
     const redirectTo = sessionStorage.getItem('postLoginRedirect');

@@ -29,6 +29,32 @@ describe('navigation module switches', () => {
     expect(paths(adminSectionNavItems('manager'))).not.toContain('/admin/connections')
   })
 
+  it('lists the external participants page next to the users, for admins only', () => {
+    const admin = paths(adminSectionNavItems('admin'))
+    expect(admin.indexOf('/admin/externals')).toBe(admin.indexOf('/admin/users') + 1)
+    expect(paths(adminSectionNavItems('super_admin'))).toContain('/admin/externals')
+    expect(paths(adminSectionNavItems('director'))).not.toContain('/admin/externals')
+    expect(paths(adminSectionNavItems('manager'))).not.toContain('/admin/externals')
+  })
+
+  it('gives an internal referent « Intervenants externes » in their own space, after « Mon équipe »', () => {
+    for (const role of ['director', 'manager', 'supervisor']) {
+      const items = paths(userSpaceNavItems(role, undefined, { externalReferent: true }))
+      expect(items.indexOf('/my-externals')).toBe(items.indexOf('/my-team') + 1)
+      // Not a referent: no entry.
+      expect(paths(userSpaceNavItems(role))).not.toContain('/my-externals')
+    }
+    // No other admin page comes with it.
+    expect(paths(adminSectionNavItems('supervisor'))).toEqual([])
+    expect(paths(adminSectionNavItems('manager'))).not.toContain('/admin/externals')
+  })
+
+  it('never gives the referent entry to admins (Administration) or to learners', () => {
+    for (const role of ['admin', 'super_admin', 'agent', 'externe', 'stagiaire']) {
+      expect(paths(userSpaceNavItems(role, undefined, { externalReferent: true }))).not.toContain('/my-externals')
+    }
+  })
+
   it('hides the badges tab for learners but keeps badge administration', () => {
     const modules = { chat: true, liveSessions: true, badges: false };
     expect(paths(userSpaceNavItems('agent', modules))).not.toContain('/badges');

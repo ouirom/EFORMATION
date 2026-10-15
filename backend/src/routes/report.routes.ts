@@ -18,11 +18,34 @@ import {
 } from '../utils/reportFormatting';
 import { BadRequestError } from '../middleware/error.middleware';
 import { db, IS_PG } from '../database/db-helpers';
+import { staffUserIdSql, staffUserSql } from '../utils/population';
+import { accessExpiredSql } from '../utils/accessExpiry';
+import { ExternalScope, externalScopeFor } from '../services/external-participant.service';
+import { externalEntityNameSql } from '../services/external-entity.service';
 import { config } from '../config';
 import fs from 'fs';
 import path from 'path';
 
 const router = Router();
+
+/**
+ * Staff reports (E6): « Collaborateurs » only -- the external participants are
+ * left out of every people-based figure (activity_log excepted: it is the audit
+ * trail of everybody) and have their own reports below.
+ */
+export const STAFF_REPORT_TYPES = [
+  'user_progress',
+  'course_completion',
+  'quiz_performance',
+  'enrollment_summary',
+  'badge_awards',
+  'certificate_issuance',
+  'activity_log',
+  'organization_overview',
+] as const;
+
+/** Reports on the external participants, scoped like « Intervenants externes » (externalScopeFor). */
+export const EXTERNAL_REPORT_TYPES = ['external_progress', 'external_certificates', 'external_access_expiring'] as const;
 
 const validate = (req: any) => {
   const errors = validationResult(req);
@@ -46,6 +69,10 @@ router.get('/types', authenticate, authorize('admin', 'director', 'manager'), as
       { id: 'certificate_issuance', name: 'Certificate Report', description: 'Certificates issued' },
       { id: 'activity_log', name: 'Activity Log', description: 'User activity audit trail' },
       { id: 'organization_overview', name: 'Organization Overview', description: 'Stats by enterprise/direction/service' },
+      // External participants (admins, and internal referents for their own entities).
+      { id: 'external_progress', name: 'External participants progress by entity', description: 'Per partner entity' },
+      { id: 'external_certificates', name: 'External participants certificates', description: 'Certificates earned by externals' },
+      { id: 'external_access_expiring', name: 'Accesses ending', description: 'External accesses and their end date' },
     ];
 
     res.json({ success: true, data: reportTypes });
@@ -63,7 +90,7 @@ router.post(
   authenticate,
   authorize('admin', 'director', 'manager'),
   [
-    body('reportType').isIn(['user_progress', 'course_completion', 'quiz_performance', 'enrollment_summary', 'badge_awards', 'certificate_issuance', 'activity_log', 'organization_overview']),
+    body('reportType').isIn([...STAFF_REPORT_TYPES, ...EXTERNAL_REPORT_TYPES]),
     body('format').isIn(['json', 'csv', 'excel', 'pdf']),
     body('startDate').optional().isISO8601(),
     body('endDate').optional().isISO8601(),
@@ -77,8 +104,13 @@ router.post(
       const tenantId = req.user!.tenantId;
 
       const lang: ReportLanguage = language === 'en' ? 'en' : 'fr';
+      // External reports follow « Intervenants externes »' access rule: admins see
+      // every entity, an internal referent only theirs, anyone else gets a 403.
+      const externalScope = (EXTERNAL_REPORT_TYPES as readonly string[]).includes(reportType)
+        ? await externalScopeFor(req.user)
+        : undefined;
       const [rawRows, timeZone] = await Promise.all([
-        generateReportData(reportType, tenantId, { startDate, endDate, ...filters }, lang),
+        generateReportData(reportType, tenantId, { startDate, endDate, ...filters }, lang, externalScope),
         getTenantTimezone(tenantId),
       ]);
       const report: PresentedReport = {
@@ -216,11 +248,12 @@ router.delete('/scheduled/:id', authenticate, authorize('admin'), async (req: Au
 });
 
 // Helper function to generate report data
-async function generateReportData(
+export async function generateReportData(
   reportType: string,
   tenantId: number,
   filters: any,
-  language: CategoryLanguage = 'fr'
+  language: CategoryLanguage = 'fr',
+  externalScope?: ExternalScope
 ): Promise<any> {
   const { startDate, endDate: lastDay, courseId, userId, organizationId } = filters || {};
   // The end date is inclusive: a timestamp on that day must match, so compare with
@@ -249,7 +282,7 @@ async function generateReportData(
          FROM users u
          LEFT JOIN enterprises e ON u.enterprise_id = e.id
          LEFT JOIN enrollments en ON u.id = en.user_id ${dateFilter('en.enrolled_at')}
-         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL
+         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name, u.email, u.role, e.name, u.last_login_at
          ORDER BY CASE WHEN AVG(en.progress_percent) IS NULL THEN 1 ELSE 0 END, avg_progress DESC`,
         { tenantId, startDate, endDate }
@@ -265,7 +298,7 @@ async function generateReportData(
                 AVG(${db.diffDays('e.enrolled_at', 'e.completed_at')}) as avg_days_to_complete,
                 MAX(e.completed_at) as last_completion_at
          FROM courses c
-         LEFT JOIN enrollments e ON c.id = e.course_id ${dateFilter('e.enrolled_at')}
+         LEFT JOIN enrollments e ON c.id = e.course_id ${dateFilter('e.enrolled_at')} AND ${staffUserIdSql('e.user_id')}
          WHERE c.tenant_id = @tenantId AND c.deleted_at IS NULL ${courseId ? 'AND c.id = @courseId' : ''}
          GROUP BY c.id, c.title, c.category, c.created_at
          ORDER BY completions DESC`,
@@ -290,7 +323,7 @@ async function generateReportData(
          LEFT JOIN lessons l ON q.lesson_id = l.id
          LEFT JOIN modules m ON l.module_id = m.id
          LEFT JOIN courses c ON m.course_id = c.id
-         LEFT JOIN quiz_attempts qa ON q.id = qa.quiz_id ${dateFilter('qa.started_at')}
+         LEFT JOIN quiz_attempts qa ON q.id = qa.quiz_id ${dateFilter('qa.started_at')} AND ${staffUserIdSql('qa.user_id')}
          WHERE q.tenant_id = @tenantId
          GROUP BY q.id, q.title, c.title
          ORDER BY total_attempts DESC`,
@@ -306,7 +339,7 @@ async function generateReportData(
                 COUNT(DISTINCT e.course_id) as courses
          FROM enrollments e
          JOIN courses c ON e.course_id = c.id
-         WHERE c.tenant_id = @tenantId ${dateFilter('e.enrolled_at')}
+         WHERE c.tenant_id = @tenantId ${dateFilter('e.enrolled_at')} AND ${staffUserIdSql('e.user_id')}
          GROUP BY CAST(e.enrolled_at AS DATE)
          ORDER BY date`,
         { tenantId, startDate, endDate }
@@ -321,7 +354,7 @@ async function generateReportData(
                 MIN(ab.awarded_at) as first_awarded_at,
                 MAX(ab.awarded_at) as last_awarded_at
          FROM badges b
-         LEFT JOIN user_badges ab ON b.id = ab.badge_id ${dateFilter('ab.awarded_at')}
+         LEFT JOIN user_badges ab ON b.id = ab.badge_id ${dateFilter('ab.awarded_at')} AND ${staffUserIdSql('ab.user_id')}
          WHERE b.tenant_id = @tenantId
          GROUP BY b.id, b.name, b.badge_type
          ORDER BY times_awarded DESC`,
@@ -336,7 +369,7 @@ async function generateReportData(
          FROM certificates c
          JOIN users u ON c.user_id = u.id
          JOIN courses co ON c.course_id = co.id
-         WHERE c.tenant_id = @tenantId ${dateFilter('c.issued_at')}
+         WHERE c.tenant_id = @tenantId ${dateFilter('c.issued_at')} AND ${staffUserSql('u')}
          ORDER BY c.issued_at DESC`,
         { tenantId, startDate, endDate }
       );
@@ -378,11 +411,91 @@ async function generateReportData(
          LEFT JOIN directions d ON d.id = u.direction_id
          LEFT JOIN services s ON s.id = u.service_id
          LEFT JOIN enrollments en ON en.user_id = u.id ${dateFilter('en.enrolled_at')}
-         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL
+         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND ${staffUserSql('u')}
          GROUP BY e.name, sub.name, d.name, s.name
          ORDER BY e.name, sub.name, d.name, s.name`,
         { tenantId, startDate, endDate }
       );
+
+    // ---- External participants (E6), within externalScope (admin: all entities, referent: theirs). ----
+
+    // One row per partner entity. Period: date of enrollment (enrollments,
+    // completions, average progress) and of lesson activity (last activity); the
+    // active / expired headcounts are the current state.
+    case 'external_progress': {
+      const scope = externalScope!;
+      const people = `u.tenant_id = @tenantId AND u.role = 'externe' AND u.deleted_at IS NULL`;
+      return DatabaseService.query<any>(
+        `SELECT ee.name AS entity_name,
+                (SELECT r.display_name FROM users r WHERE r.id = ee.referent_user_id) AS referent_name,
+                COALESCE(h.active_externals, 0) AS active_externals,
+                COALESCE(h.expired_externals, 0) AS expired_externals,
+                COALESCE(s.enrollments, 0) AS enrollments,
+                COALESCE(s.completions, 0) AS completions,
+                s.avg_progress,
+                a.last_activity_at
+         FROM external_entities ee
+         LEFT JOIN (
+           SELECT u.external_entity_id AS entity_id,
+                  SUM(CASE WHEN u.status = 'active' AND ${accessExpiredSql('u')} = 0 THEN 1 ELSE 0 END) AS active_externals,
+                  SUM(CASE WHEN u.status IN ('expired', 'deactivated', 'suspended') OR (u.status = 'active' AND ${accessExpiredSql('u')} = 1)
+                           THEN 1 ELSE 0 END) AS expired_externals
+           FROM users u WHERE ${people} GROUP BY u.external_entity_id
+         ) h ON h.entity_id = ee.id
+         LEFT JOIN (
+           SELECT u.external_entity_id AS entity_id, COUNT(en.id) AS enrollments,
+                  SUM(CASE WHEN en.completed_at IS NOT NULL OR en.progress_percent >= 100 THEN 1 ELSE 0 END) AS completions,
+                  AVG(COALESCE(en.progress_percent, 0)) AS avg_progress
+           FROM users u JOIN enrollments en ON en.user_id = u.id ${dateFilter('en.enrolled_at')}
+           WHERE ${people} GROUP BY u.external_entity_id
+         ) s ON s.entity_id = ee.id
+         LEFT JOIN (
+           SELECT u.external_entity_id AS entity_id, MAX(lp.last_accessed_at) AS last_activity_at
+           FROM users u JOIN lesson_progress lp ON lp.user_id = u.id ${dateFilter('lp.last_accessed_at')}
+           WHERE ${people} GROUP BY u.external_entity_id
+         ) a ON a.entity_id = ee.id
+         WHERE ee.tenant_id = @tenantId AND ee.deleted_at IS NULL ${scope.entityWhereSql}
+         ORDER BY LOWER(ee.name)`,
+        { ...scope.params, tenantId, startDate, endDate }
+      );
+    }
+
+    // Period: date of issuance.
+    case 'external_certificates': {
+      const scope = externalScope!;
+      return DatabaseService.query<any>(
+        `SELECT u.display_name AS user_name, u.email, ${externalEntityNameSql('u')} AS entity_name,
+                co.title AS course_title, c.serial, c.issued_at, c.expires_at, c.revoked_at
+         FROM certificates c
+         JOIN users u ON u.id = c.user_id
+         JOIN courses co ON co.id = c.course_id
+         WHERE c.tenant_id = @tenantId AND u.role = 'externe' AND u.deleted_at IS NULL ${scope.whereSql}
+           ${dateFilter('c.issued_at')}
+         ORDER BY c.issued_at DESC`,
+        { ...scope.params, tenantId, startDate, endDate }
+      );
+    }
+
+    // Period: end-of-access date (every status but pending requests). Without a
+    // period: the active accesses still to come, from today, soonest first.
+    case 'external_access_expiring': {
+      const scope = externalScope!;
+      const window = startDate || endDate
+        ? `AND u.status <> 'pending' ${dateFilter('u.access_expires_at')}`
+        : `AND u.status = 'active' AND u.access_expires_at > ${db.now()}`;
+      return DatabaseService.query<any>(
+        `SELECT u.display_name AS user_name, u.email, ${externalEntityNameSql('u')} AS entity_name,
+                u.status AS access_status, u.access_expires_at,
+                ${db.diffDays(db.now(), 'u.access_expires_at')} AS days_left,
+                (SELECT r.display_name FROM external_entities xe JOIN users r ON r.id = xe.referent_user_id
+                  WHERE xe.id = u.external_entity_id) AS referent_name
+         FROM users u
+         WHERE u.tenant_id = @tenantId AND u.role = 'externe' AND u.deleted_at IS NULL
+           AND u.access_expires_at IS NOT NULL ${scope.whereSql} ${window}
+         ORDER BY u.access_expires_at, u.display_name`,
+        { ...scope.params, tenantId, startDate, endDate }
+      );
+    }
 
     default:
       return [];

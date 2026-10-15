@@ -2,6 +2,8 @@ import { DatabaseService } from './database.service';
 import { db } from '../database/db-helpers';
 import { ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { teamAssignmentClauseForUserRow } from '../utils/teamAssignment';
+import { externalEntityAssignmentClauseForUserRow } from './external-catalog.service';
+import { staffUserSql } from '../utils/population';
 
 export interface TeamMember {
   id: number;
@@ -36,7 +38,9 @@ export class TeamService {
    * director's team excludes other directors, a manager's excludes other
    * managers, etc. admin/super_admin see the whole tenant. Shared by
    * GET /analytics/my-team and the team-report cron job so both read the
-   * exact same scoping + activity data.
+   * exact same scoping + activity data. Staff only (E6): external
+   * participants are followed by their entity's referent in « Intervenants
+   * externes », never in a team.
    */
   static async getTeamActivity(requester: Requester): Promise<TeamMember[]> {
     const { tenantId, id: requesterId, role, directionId, serviceId } = requester;
@@ -88,6 +92,7 @@ export class TeamService {
            OR (ca.assignment_type = 'direction' AND u2.direction_id = ca.target_id)
            OR (ca.assignment_type = 'service' AND u2.service_id = ca.target_id)
            OR (ca.assignment_type = 'role' AND u2.role = ca.target_role)
+           OR ${externalEntityAssignmentClauseForUserRow('ca', 'u2')}
            OR ${teamAssignmentClauseForUserRow('ca', 'u2')}
          )
          LEFT JOIN enrollments en ON en.course_id = ca.course_id AND en.user_id = u2.id
@@ -95,7 +100,8 @@ export class TeamService {
            AND (en.completed_at IS NULL AND (en.progress_percent IS NULL OR en.progress_percent < 100))
          GROUP BY u2.id
        ) overdue ON overdue.user_id = u.id
-       WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND u.is_active = ${db.bool(true)} AND ${scopeClause}
+       WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND u.is_active = ${db.bool(true)} AND ${staffUserSql('u')}
+         AND ${scopeClause}
        ORDER BY u.display_name`,
       params
     );

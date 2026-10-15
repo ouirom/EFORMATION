@@ -81,6 +81,7 @@ export default function AdminCoursesPage() {
     duration: '',
     level: 'beginner',
     isPublished: false,
+    visibleToExternals: false,
     audienceScope: { level: 'general', ids: [] as number[], roles: [] as string[] },
   })
 
@@ -210,6 +211,7 @@ export default function AdminCoursesPage() {
       duration: course.duration || '',
       level: course.level || 'beginner',
       isPublished: !!course.isPublished,
+      visibleToExternals: !!course.visibleToExternals,
       audienceScope: course.audienceScope || { level: 'general', ids: [], roles: [] },
     })
     setIsEditDialogOpen(true)
@@ -224,6 +226,7 @@ export default function AdminCoursesPage() {
       category: editCourse.category || undefined,
       level: editCourse.level || undefined,
       isPublished: editCourse.isPublished,
+      visibleToExternals: editCourse.visibleToExternals,
       audienceScope: editCourse.audienceScope,
     }
     if (editCourse.duration && String(editCourse.duration).trim() !== '') {
@@ -405,6 +408,16 @@ export default function AdminCoursesPage() {
                             <Badge variant="outline" className="text-xs shrink-0">
                               {audienceScopeLabel(course.audienceScope, t)}
                             </Badge>
+                            {course.visibleToExternals && (
+                              <Badge
+                                variant="outline"
+                                className="text-xs shrink-0 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+                                title={t('courses.externals.badgeHint')}
+                                data-external-visible
+                              >
+                                {t('courses.externals.badge')}
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
                             {course.description || t('courses.table.noDescription')}
@@ -691,6 +704,21 @@ export default function AdminCoursesPage() {
               value={editCourse.audienceScope}
               onChange={(audienceScope) => setEditCourse({ ...editCourse, audienceScope })}
             />
+            <div className="flex items-start gap-3 rounded-md border p-3">
+              <input
+                id="editVisibleToExternals"
+                type="checkbox"
+                role="switch"
+                aria-checked={editCourse.visibleToExternals}
+                className="mt-1 h-4 w-4 cursor-pointer"
+                checked={editCourse.visibleToExternals}
+                onChange={(e) => setEditCourse({ ...editCourse, visibleToExternals: e.target.checked })}
+              />
+              <div className="space-y-1">
+                <Label htmlFor="editVisibleToExternals" className="cursor-pointer">{t('courses.externals.switch')}</Label>
+                <p className="text-xs text-muted-foreground">{t('courses.externals.hint')}</p>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditDialogOpen(false)} disabled={updateMutation.isPending}>

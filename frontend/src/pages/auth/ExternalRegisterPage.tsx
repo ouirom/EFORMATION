@@ -6,13 +6,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Building2, Check, Eye, EyeOff, Loader2, Lock, MailCheck, X } from 'lucide-react'
+import { Building2, Check, Eye, EyeOff, Loader2, Lock, MailCheck, Search, X } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { api } from '@/services/api'
 import { useTenantDefaultLanguage } from '@/lib/tenantSettings'
 import { DEFAULT_PASSWORD_POLICY, PasswordPolicy, isPasswordCompliant } from '@/lib/passwordPolicy'
 import { PasswordRequirements } from '@/components/PasswordRequirements'
 import { useLegalInfo } from '@/lib/legal'
+import { EntityChoice, EntityOption, filterEntities, registrationEntityPayload } from '@/lib/externalEntities'
 import {
   ExternalAuthShell,
   EXTERNAL_BUTTON_CLASS,
@@ -23,6 +24,11 @@ import {
 
 interface RegistrationSettings {
   allowSelfRegistration: boolean
+  /** The external portal's own switch (Organisation > Intervenants externes). */
+  externalSelfRegistration?: boolean
+  externalRequireApproval?: boolean
+  /** « Mon entité n'est pas dans la liste » is offered (Organisation > Intervenants externes). */
+  externalAllowEntityProposal?: boolean
   defaultLanguage: string
   passwordPolicy?: PasswordPolicy
 }
@@ -32,8 +38,9 @@ const PHONE_PATTERN = /^[+0-9 ().-]{6,30}$/
 
 /**
  * Access request for external participants: creates a role 'externe' account,
- * always pending until an administrator approves it. Unlike the staff sign-up,
- * there is no org-unit choice and no allowed-email-domain rule.
+ * pending until the organization (the entity referent or an administrator) approves it (or active at once with a limited
+ * access when the organization turned approval off). Unlike the staff sign-up,
+ * there is no org-unit choice; the email domain rules are the externals' own.
  */
 export default function ExternalRegisterPage() {
   const { t } = useTranslation('auth')
@@ -42,11 +49,12 @@ export default function ExternalRegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
+  // false: the organization activates external accounts at once.
+  const [pending, setPending] = useState(true)
   const [registrationClosed, setRegistrationClosed] = useState(false)
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
-    company: '',
     jobTitle: '',
     phone: '',
     email: '',
@@ -62,6 +70,21 @@ export default function ExternalRegisterPage() {
   useTenantDefaultLanguage(settings?.defaultLanguage)
   const { data: legal } = useLegalInfo()
 
+  // Partner entity: picked in the organization's list of active entities, or
+  // proposed (« Mon entité n'est pas dans la liste ») when the organization allows it.
+  const { data: entities = [], isLoading: loadingEntities } = useQuery<EntityOption[]>({
+    queryKey: ['external-entities-public'],
+    queryFn: async () => (await api.get('/auth/external/entities')).data.data,
+    staleTime: 60 * 1000,
+  })
+  const allowProposal = settings?.externalAllowEntityProposal !== false
+  const [entitySearch, setEntitySearch] = useState('')
+  const [entityChoice, setEntityChoice] = useState<EntityChoice>({ mode: 'list', entityId: null })
+  // No entity to pick yet: typing the name is the only way (when allowed).
+  const proposalOnly = !loadingEntities && entities.length === 0 && allowProposal
+  const effectiveChoice: EntityChoice = proposalOnly && entityChoice.mode === 'list' ? { mode: 'proposal', name: '' } : entityChoice
+  const visibleEntities = filterEntities(entities, entitySearch)
+
   const passwordPolicy = settings?.passwordPolicy ?? DEFAULT_PASSWORD_POLICY
   const isPasswordValid = isPasswordCompliant(formData.password, passwordPolicy)
   const doPasswordsMatch = formData.password === formData.confirmPassword && formData.confirmPassword.length > 0
@@ -74,24 +97,27 @@ export default function ExternalRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const { firstName, lastName, company, email, password } = formData
-    if (!firstName.trim() || !lastName.trim() || !company.trim() || !email.trim() || !password) {
+    const { firstName, lastName, email, password } = formData
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password) {
       return fail(t('external.register.errors.fillAllFields'))
     }
+    const entityPayload = registrationEntityPayload(effectiveChoice, allowProposal)
+    if (!entityPayload) return fail(t('external.register.errors.entityRequired'))
     if (!isPhoneValid) return fail(t('external.register.errors.invalidPhone'))
     if (!isPasswordValid) return fail(t('register.errors.weakPassword'))
     if (!doPasswordsMatch) return fail(t('register.errors.passwordMismatch'))
 
     setSubmitting(true)
     try {
-      await api.post('/auth/register/external', {
+      const response = await api.post('/auth/register/external', {
         displayName: `${firstName.trim()} ${lastName.trim()}`,
-        company: company.trim(),
+        ...entityPayload,
         jobTitle: formData.jobTitle.trim() || undefined,
         phone: formData.phone.trim() || undefined,
         email: email.trim(),
         password,
       })
+      setPending(response.data?.data?.pending !== false)
       setSent(true)
     } catch (error: any) {
       // Closed between page load and submit: switch to the closed notice.
@@ -114,7 +140,7 @@ export default function ExternalRegisterPage() {
         </CardContent>
       </Card>
     )
-  } else if (registrationClosed || settings?.allowSelfRegistration === false) {
+  } else if (registrationClosed || (settings?.externalSelfRegistration ?? settings?.allowSelfRegistration) === false) {
     content = (
       <Card className={EXTERNAL_CARD_CLASS}>
         <CardHeader className="space-y-1 items-center text-center">
@@ -134,8 +160,12 @@ export default function ExternalRegisterPage() {
       <Card className={EXTERNAL_CARD_CLASS}>
         <CardHeader className="space-y-1 items-center text-center">
           <MailCheck className={`h-10 w-10 mb-2 ${EXTERNAL_TEXT_CLASS}`} />
-          <CardTitle className="text-2xl text-center">{t('external.register.sentTitle')}</CardTitle>
-          <CardDescription className="text-center">{t('external.register.sentDescription')}</CardDescription>
+          <CardTitle className="text-2xl text-center">
+            {t(pending ? 'external.register.sentTitle' : 'external.register.activeTitle')}
+          </CardTitle>
+          <CardDescription className="text-center">
+            {t(pending ? 'external.register.sentDescription' : 'external.register.activeDescription')}
+          </CardDescription>
         </CardHeader>
         <CardFooter>
           <Link to="/external/login" className="w-full">
@@ -171,20 +201,100 @@ export default function ExternalRegisterPage() {
 
             <fieldset className={`space-y-3 rounded-lg p-3 ${EXTERNAL_TINT_CLASS}`}>
               <legend className={`${sectionTitle} px-1`}>{t('external.register.organization')}</legend>
-              <div className="space-y-2">
-                <Label htmlFor="ext-company">{t('external.register.company')}</Label>
-                <div className="relative">
-                  <Building2 className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${EXTERNAL_TEXT_CLASS}`} />
-                  <Input
-                    id="ext-company"
-                    autoComplete="organization"
-                    className="pl-9 bg-background"
-                    placeholder={t('external.register.companyPlaceholder')}
-                    value={formData.company}
-                    onChange={set('company')}
-                    disabled={submitting}
-                  />
-                </div>
+              <div className="space-y-2" data-entity-picker>
+                <Label htmlFor={effectiveChoice.mode === 'proposal' ? 'ext-entity-proposal' : 'ext-entity-search'}>
+                  {t('external.register.entity')}
+                </Label>
+                {effectiveChoice.mode === 'list' ? (
+                  <>
+                    <div className="relative">
+                      <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${EXTERNAL_TEXT_CLASS}`} />
+                      <Input
+                        id="ext-entity-search"
+                        className="pl-9 bg-background"
+                        placeholder={t('external.register.entitySearchPlaceholder')}
+                        value={entitySearch}
+                        onChange={(e) => setEntitySearch(e.target.value)}
+                        disabled={submitting}
+                        aria-controls="ext-entity-list"
+                      />
+                    </div>
+                    <div
+                      id="ext-entity-list"
+                      role="listbox"
+                      aria-label={t('external.register.entity')}
+                      className="max-h-44 overflow-y-auto rounded-md border bg-background"
+                    >
+                      {loadingEntities ? (
+                        <div className="flex justify-center p-3">
+                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : visibleEntities.length === 0 ? (
+                        <p className="p-3 text-sm text-muted-foreground">{t('external.register.entityNoMatch')}</p>
+                      ) : (
+                        visibleEntities.map((entity) => {
+                          const selected = effectiveChoice.entityId === entity.id
+                          return (
+                            <button
+                              key={entity.id}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              data-entity-id={entity.id}
+                              className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted ${selected ? 'bg-muted font-medium' : ''}`}
+                              onClick={() => setEntityChoice({ mode: 'list', entityId: entity.id })}
+                              disabled={submitting}
+                            >
+                              <Building2 className={`h-4 w-4 shrink-0 ${EXTERNAL_TEXT_CLASS}`} />
+                              <span className="flex-1 truncate">{entity.name}</span>
+                              {selected && <Check className={`h-4 w-4 ${EXTERNAL_TEXT_CLASS}`} />}
+                            </button>
+                          )
+                        })
+                      )}
+                    </div>
+                    {allowProposal ? (
+                      <button
+                        type="button"
+                        className={`text-sm font-medium hover:underline ${EXTERNAL_TEXT_CLASS}`}
+                        onClick={() => setEntityChoice({ mode: 'proposal', name: entitySearch.trim() })}
+                        disabled={submitting}
+                        data-action="entity-not-listed"
+                      >
+                        {t('external.register.entityNotListed')}
+                      </button>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">{t('external.register.entityListOnly')}</p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <Building2 className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${EXTERNAL_TEXT_CLASS}`} />
+                      <Input
+                        id="ext-entity-proposal"
+                        autoComplete="organization"
+                        className="pl-9 bg-background"
+                        placeholder={t('external.register.entityProposalPlaceholder')}
+                        value={effectiveChoice.name}
+                        onChange={(e) => setEntityChoice({ mode: 'proposal', name: e.target.value })}
+                        disabled={submitting}
+                        maxLength={200}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t('external.register.entityProposalHint')}</p>
+                    {!proposalOnly && (
+                      <button
+                        type="button"
+                        className={`text-sm font-medium hover:underline ${EXTERNAL_TEXT_CLASS}`}
+                        onClick={() => setEntityChoice({ mode: 'list', entityId: null })}
+                        disabled={submitting}
+                      >
+                        {t('external.register.entityBackToList')}
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-2">

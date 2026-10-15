@@ -17,6 +17,7 @@ import {
 import { AuditService } from '../services/audit.service';
 import { OrgLevel, OrgStructureService, copySubsidiaryStructure } from '../services/org-structure.service';
 import { effectiveExternalTheme, effectiveSidebarColor, externalColorParam, isHexColor } from '../utils/externalTheme';
+import { staffUserIdSql, staffUserSql } from '../utils/population';
 
 const router = Router();
 
@@ -95,7 +96,8 @@ router.get('/current', authenticate, async (req: AuthRequest, res, next) => {
 
     const [[{ total_users }], [{ total_courses }], [{ total_enrollments }], [{ active_users }]] = await Promise.all([
       DatabaseService.query<{ total_users: number }>(
-        'SELECT COUNT(*) as total_users FROM users WHERE tenant_id = @tenantId AND deleted_at IS NULL',
+        // Staff only (E6): the external participants are counted in « Intervenants externes ».
+        `SELECT COUNT(*) as total_users FROM users WHERE tenant_id = @tenantId AND deleted_at IS NULL AND ${staffUserSql('users')}`,
         { tenantId }
       ),
       DatabaseService.query<{ total_courses: number }>(
@@ -103,11 +105,11 @@ router.get('/current', authenticate, async (req: AuthRequest, res, next) => {
         { tenantId }
       ),
       DatabaseService.query<{ total_enrollments: number }>(
-        'SELECT COUNT(*) as total_enrollments FROM enrollments WHERE tenant_id = @tenantId',
+        `SELECT COUNT(*) as total_enrollments FROM enrollments WHERE tenant_id = @tenantId AND ${staffUserIdSql('enrollments.user_id')}`,
         { tenantId }
       ),
       DatabaseService.query<{ active_users: number }>(
-        `SELECT COUNT(*) as active_users FROM users WHERE tenant_id = @tenantId AND deleted_at IS NULL AND is_active = ${db.bool(true)}`,
+        `SELECT COUNT(*) as active_users FROM users WHERE tenant_id = @tenantId AND deleted_at IS NULL AND is_active = ${db.bool(true)} AND ${staffUserSql('users')}`,
         { tenantId }
       ),
     ]);

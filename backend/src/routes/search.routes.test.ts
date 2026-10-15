@@ -120,3 +120,104 @@ describe('GET /search', () => {
     expect(response.body.data[0].metadata).toMatchObject({ author: 'Admin Demo', date: '2026-08-01T00:00:00Z' });
   });
 });
+
+/** The publication filter every course query must carry (courses.status doesn't exist). */
+function expectRealPublicationColumns(sql: string) {
+  expect(sql).toMatch(/c\.is_published = (true|1)/);
+  expect(sql).toContain('c.deleted_at IS NULL');
+  expect(sql).not.toMatch(/\bstatus\s*=\s*'published'/);
+}
+
+const externalToken = tokenFor({ id: 38, tenantId: 10, email: 'ext@partner.com', role: 'externe' });
+const externalLookup = () => mockAuthLookup({ id: 38, role: 'externe', email: 'ext@partner.com', external_entity_id: 5 });
+
+describe('GET /search/courses', () => {
+  beforeEach(() => mockedQuery.mockReset());
+
+  function mockCourses(lookup = mockAuthLookup()) {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([lookup]);
+      if (query.startsWith('SELECT COUNT(*) as total FROM courses c')) return Promise.resolve([{ total: '1' }]);
+      if (query.includes('FROM courses c')) return Promise.resolve([{ id: 8, title: 'Sécu', enrollment_count: 2 }]);
+      return Promise.resolve([]);
+    });
+  }
+  const courseQueries = () => mockedQuery.mock.calls.filter(([q]: [string]) => q.includes('FROM courses c'));
+
+  it('lists published, non-deleted courses through courses.is_published (never c.status)', async () => {
+    mockCourses();
+    const res = await request(makeApp())
+      .get('/search/courses?q=se&difficulty=advanced&sortBy=enrollment_count&sortOrder=desc')
+      .set('Authorization', `Bearer ${agentToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ id: 8, title: 'Sécu', enrollment_count: 2 }]);
+    expect(res.body.meta).toMatchObject({ total: 1, query: 'se' });
+    const queries = courseQueries();
+    expect(queries).toHaveLength(2); // the page and its count
+    for (const [sql, params] of queries) {
+      expectRealPublicationColumns(sql);
+      expect(sql).toContain('c.level = @difficulty');
+      expect(sql).not.toContain('difficulty_level');
+      expect(sql).not.toContain('visible_to_externals');
+      expect(params).toMatchObject({ tenantId: 10, search: '%se%', difficulty: 'advanced' });
+    }
+    expect(queries.find(([q]) => q.includes('ORDER BY'))![0]).toContain('ORDER BY enrollment_count DESC');
+  });
+
+  it("restricts an external to their catalogue, in the page and the count", async () => {
+    mockCourses(externalLookup());
+    const res = await request(makeApp()).get('/search/courses').set('Authorization', `Bearer ${externalToken}`);
+
+    expect(res.status).toBe(200);
+    for (const [sql, params] of courseQueries()) {
+      expectRealPublicationColumns(sql);
+      expect(sql).toContain('visible_to_externals');
+      expect(params).toMatchObject({ extUserId: 38, extEntityId: 5 });
+    }
+  });
+});
+
+describe('GET /search/suggestions', () => {
+  beforeEach(() => mockedQuery.mockReset());
+
+  function mockSuggestions(lookup = mockAuthLookup()) {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([lookup]);
+      if (query.includes("'course' as type")) return Promise.resolve([{ text: 'Sécu', type: 'course' }]);
+      return Promise.resolve([]);
+    });
+  }
+  const suggestionQuery = () => mockedQuery.mock.calls.find(([q]: [string]) => q.includes("'course' as type"))!;
+
+  it('suggests published, non-deleted courses and lessons (courses.is_published, never c.status)', async () => {
+    mockSuggestions();
+    const res = await request(makeApp()).get('/search/suggestions?q=Se').set('Authorization', `Bearer ${agentToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ text: 'Sécu', type: 'course' }]);
+    const [sql, params] = suggestionQuery();
+    expectRealPublicationColumns(sql);
+    expect(sql).toContain('l.deleted_at IS NULL');
+    expect(sql).not.toContain('visible_to_externals');
+    expect(params).toMatchObject({ tenantId: 10, prefix: 'Se%' });
+  });
+
+  it("limits an external's course and lesson suggestions to their catalogue", async () => {
+    mockSuggestions(externalLookup());
+    const res = await request(makeApp()).get('/search/suggestions?q=Se').set('Authorization', `Bearer ${externalToken}`);
+
+    expect(res.status).toBe(200);
+    const [sql, params] = suggestionQuery();
+    // Once for the courses, once for the lessons' courses.
+    expect(sql.match(/visible_to_externals/g)).toHaveLength(2);
+    expect(params).toMatchObject({ extUserId: 38, extEntityId: 5 });
+  });
+
+  it('answers nothing under two characters, without querying', async () => {
+    mockSuggestions();
+    const res = await request(makeApp()).get('/search/suggestions?q=S').set('Authorization', `Bearer ${agentToken}`);
+    expect(res.body.data).toEqual([]);
+    expect(mockedQuery.mock.calls.some(([q]: [string]) => q.includes("'course' as type"))).toBe(false);
+  });
+});

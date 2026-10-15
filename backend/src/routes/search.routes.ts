@@ -7,6 +7,7 @@ import { db, IS_PG } from '../database/db-helpers';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { CategoryService } from '../services/category.service';
 import { TenantSettingsService } from '../services/tenant-settings.service';
+import { andExternalCourseCondition, andExternalLiveSessionCondition } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -47,6 +48,8 @@ router.get(
       const startsWithQuery = (title: string) => title?.toLowerCase().startsWith(searchQuery.toLowerCase());
 
       const results: any[] = [];
+      // External participants: only the courses of their reserved catalogue (no-op for staff).
+      const ext = andExternalCourseCondition('c', req.user);
 
       // Search courses
       if (types.includes('course')) {
@@ -63,7 +66,7 @@ router.get(
                       u.display_name as instructor_name
                FROM courses c
                LEFT JOIN users u ON u.id = c.created_by
-               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}
+               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql}
                  AND (c.title LIKE @like OR c.description LIKE @like${categoryClause})
                ORDER BY CASE WHEN c.title LIKE @exact THEN 0 ELSE 1 END, c.title
                LIMIT @limit`
@@ -71,10 +74,10 @@ router.get(
                       u.display_name as instructor_name
                FROM courses c
                LEFT JOIN users u ON u.id = c.created_by
-               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}
+               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql}
                  AND (c.title LIKE @like OR c.description LIKE @like${categoryClause})
                ORDER BY CASE WHEN c.title LIKE @exact THEN 0 ELSE 1 END, c.title`,
-          { tenantId, like, exact, limit, ...categoryParams }
+          { tenantId, like, exact, limit, ...categoryParams, ...ext.params }
         );
         results.push(
           ...courses.map((c) => ({
@@ -97,16 +100,16 @@ router.get(
                FROM lessons l
                JOIN modules m ON l.module_id = m.id
                JOIN courses c ON m.course_id = c.id
-               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND l.title LIKE @like
+               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql} AND l.title LIKE @like
                ORDER BY CASE WHEN l.title LIKE @exact THEN 0 ELSE 1 END, l.title
                LIMIT @limit`
             : `SELECT TOP (@limit) l.id, l.public_id, l.title, c.public_id as course_public_id, c.title as course_title
                FROM lessons l
                JOIN modules m ON l.module_id = m.id
                JOIN courses c ON m.course_id = c.id
-               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND l.title LIKE @like
+               WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql} AND l.title LIKE @like
                ORDER BY CASE WHEN l.title LIKE @exact THEN 0 ELSE 1 END, l.title`,
-          { tenantId, like, exact, limit }
+          { tenantId, like, exact, limit, ...ext.params }
         );
         results.push(
           ...lessons.map((l) => ({
@@ -130,7 +133,7 @@ router.get(
                JOIN lessons l ON q.lesson_id = l.id
                JOIN modules m ON l.module_id = m.id
                JOIN courses c ON m.course_id = c.id
-               WHERE q.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND q.title LIKE @like
+               WHERE q.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql} AND q.title LIKE @like
                ORDER BY CASE WHEN q.title LIKE @exact THEN 0 ELSE 1 END, q.title
                LIMIT @limit`
             : `SELECT TOP (@limit) q.id, q.title, c.title as course_title
@@ -138,9 +141,9 @@ router.get(
                JOIN lessons l ON q.lesson_id = l.id
                JOIN modules m ON l.module_id = m.id
                JOIN courses c ON m.course_id = c.id
-               WHERE q.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND q.title LIKE @like
+               WHERE q.tenant_id = @tenantId AND c.is_published = ${db.bool(true)}${ext.sql} AND q.title LIKE @like
                ORDER BY CASE WHEN q.title LIKE @exact THEN 0 ELSE 1 END, q.title`,
-          { tenantId, like, exact, limit }
+          { tenantId, like, exact, limit, ...ext.params }
         );
         results.push(
           ...quizzes.map((q) => ({
@@ -217,18 +220,20 @@ router.get(
 
       // Search live sessions (no per-session page yet, link to the sessions list)
       if (types.includes('live_session')) {
+        // Externals: not the sessions linked to a course outside their catalogue (no-op for staff).
+        const extLive = andExternalLiveSessionCondition('ls', req.user);
         const sessions = await DatabaseService.query<any>(
           IS_PG
-            ? `SELECT id, title, status
-               FROM live_sessions
-               WHERE tenant_id = @tenantId AND title LIKE @like
-               ORDER BY CASE WHEN title LIKE @exact THEN 0 ELSE 1 END, title
+            ? `SELECT ls.id, ls.title, ls.status
+               FROM live_sessions ls
+               WHERE ls.tenant_id = @tenantId AND ls.title LIKE @like${extLive.sql}
+               ORDER BY CASE WHEN ls.title LIKE @exact THEN 0 ELSE 1 END, ls.title
                LIMIT @limit`
-            : `SELECT TOP (@limit) id, title, status
-               FROM live_sessions
-               WHERE tenant_id = @tenantId AND title LIKE @like
-               ORDER BY CASE WHEN title LIKE @exact THEN 0 ELSE 1 END, title`,
-          { tenantId, like, exact, limit }
+            : `SELECT TOP (@limit) ls.id, ls.title, ls.status
+               FROM live_sessions ls
+               WHERE ls.tenant_id = @tenantId AND ls.title LIKE @like${extLive.sql}
+               ORDER BY CASE WHEN ls.title LIKE @exact THEN 0 ELSE 1 END, ls.title`,
+          { tenantId, like, exact, limit, ...extLive.params }
         );
         results.push(
           ...sessions.map((s) => ({
@@ -302,49 +307,50 @@ router.get('/courses', authenticate, async (req: AuthRequest, res, next) => {
     const sortBy = req.query.sortBy as string || 'title';
     const sortOrder = req.query.sortOrder as string || 'asc';
 
-    let query = `SELECT c.*, u.display_name as author_name,
-                        (SELECT COUNT(*) FROM enrollments WHERE course_id = c.id) as enrollment_count
-                 FROM courses c
-                 LEFT JOIN users u ON c.created_by = u.id
-                 WHERE c.tenant_id = @tenantId AND c.status = 'published'`;
-    const params: Record<string, any> = { tenantId: req.user!.tenantId };
+    // Publication is courses.is_published (+ soft delete, migration 024) -- there
+    // is no courses.status column. External participants: only their reserved
+    // catalogue (no-op for staff).
+    const externalCourses = andExternalCourseCondition('c', req.user);
+    let where = `WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND c.deleted_at IS NULL${externalCourses.sql}`;
+    const params: Record<string, any> = { tenantId: req.user!.tenantId, ...externalCourses.params };
 
     if (searchQuery) {
-      query += ' AND (c.title LIKE @search OR c.description LIKE @search)';
+      where += ' AND (c.title LIKE @search OR c.description LIKE @search)';
       params.search = `%${searchQuery}%`;
     }
     if (category) {
-      query += ' AND c.category = @category';
+      where += ' AND c.category = @category';
       params.category = category;
     }
     if (difficulty) {
-      query += ' AND c.difficulty_level = @difficulty';
+      // The course difficulty is courses.level (beginner, intermediate...).
+      where += ' AND c.level = @difficulty';
       params.difficulty = difficulty;
     }
-
-    // Count query
-    const countQuery = query.replace(
-      'SELECT c.*, u.display_name as author_name, (SELECT COUNT(*) FROM enrollments WHERE course_id = c.id) as enrollment_count',
-      'SELECT COUNT(*) as total'
-    );
 
     const validSortFields = ['title', 'created_at', 'enrollment_count'];
     const sortField = validSortFields.includes(sortBy) ? sortBy : 'title';
     const order = sortOrder.toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
-    query += ` ORDER BY ${sortField === 'enrollment_count' ? 'enrollment_count' : `c.${sortField}`} ${order}`;
-    query += ' OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY';
+    const query = `SELECT c.*, u.display_name as author_name,
+                          (SELECT COUNT(*) FROM enrollments WHERE course_id = c.id) as enrollment_count
+                   FROM courses c
+                   LEFT JOIN users u ON c.created_by = u.id
+                   ${where}
+                   ORDER BY ${sortField === 'enrollment_count' ? 'enrollment_count' : `c.${sortField}`} ${order}
+                   OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`;
+    const countQuery = `SELECT COUNT(*) as total FROM courses c ${where}`;
 
     const [countResult, courses] = await Promise.all([
       DatabaseService.query<{ total: number }>(countQuery, params),
-      DatabaseService.query<any>(`${query}`, { ...params, offset, limit }),
+      DatabaseService.query<any>(query, { ...params, offset, limit }),
     ]);
 
     res.json({
       success: true,
       data: courses,
       meta: {
-        ...buildPaginationMeta(countResult[0].total, page, limit),
+        ...buildPaginationMeta(Number(countResult[0]?.total ?? 0), page, limit),
         query: searchQuery,
       },
     });
@@ -438,31 +444,35 @@ router.get('/suggestions', authenticate, async (req: AuthRequest, res, next) => 
     }
 
     const tenantId = req.user!.tenantId;
+    // Published, non-deleted courses (courses.is_published; there is no
+    // courses.status column), restricted to their catalogue for externals.
+    const ext = andExternalCourseCondition('c', req.user);
+    const published = `c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND c.deleted_at IS NULL${ext.sql}`;
 
     // Get suggestions from courses and lessons
     const suggestions = await DatabaseService.query<any>(
       IS_PG
-        ? `(SELECT title as text, 'course' as type FROM courses
-            WHERE tenant_id = @tenantId AND status = 'published' AND title LIKE @prefix LIMIT 10)
+        ? `(SELECT c.title as text, 'course' as type FROM courses c
+            WHERE ${published} AND c.title LIKE @prefix LIMIT 10)
            UNION
            (SELECT l.title as text, 'lesson' as type FROM lessons l
             JOIN modules m ON l.module_id = m.id
             JOIN courses c ON m.course_id = c.id
-            WHERE c.tenant_id = @tenantId AND c.status = 'published' AND l.title LIKE @prefix LIMIT 10)
+            WHERE ${published} AND l.deleted_at IS NULL AND l.title LIKE @prefix LIMIT 10)
            UNION
            (SELECT name as text, 'badge' as type FROM badges
             WHERE tenant_id = @tenantId AND name LIKE @prefix LIMIT 5)`
-        : `SELECT TOP 10 title as text, 'course' as type FROM courses
-           WHERE tenant_id = @tenantId AND status = 'published' AND title LIKE @prefix
+        : `SELECT * FROM (SELECT TOP 10 c.title as text, 'course' as type FROM courses c
+           WHERE ${published} AND c.title LIKE @prefix) sc
            UNION
-           SELECT TOP 10 l.title as text, 'lesson' as type FROM lessons l
+           SELECT * FROM (SELECT TOP 10 l.title as text, 'lesson' as type FROM lessons l
            JOIN modules m ON l.module_id = m.id
            JOIN courses c ON m.course_id = c.id
-           WHERE c.tenant_id = @tenantId AND c.status = 'published' AND l.title LIKE @prefix
+           WHERE ${published} AND l.deleted_at IS NULL AND l.title LIKE @prefix) sl
            UNION
-           SELECT TOP 5 name as text, 'badge' as type FROM badges
-           WHERE tenant_id = @tenantId AND name LIKE @prefix`,
-      { tenantId, prefix: `${prefix}%` }
+           SELECT * FROM (SELECT TOP 5 name as text, 'badge' as type FROM badges
+           WHERE tenant_id = @tenantId AND name LIKE @prefix) sb`,
+      { tenantId, prefix: `${prefix}%`, ...ext.params }
     );
 
     res.json({ success: true, data: suggestions });

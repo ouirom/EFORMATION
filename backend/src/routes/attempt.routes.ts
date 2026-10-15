@@ -8,6 +8,10 @@ import { PendingNotificationService } from '../services/pending-notification.ser
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { resolveViewableUserId } from '../utils/hierarchyScope';
+import { guardExternalCatalog } from '../services/external-catalog.service';
+
+// External participants can only take the quizzes of their reserved catalogue.
+const externalQuizGuard = guardExternalCatalog('quiz', 'body', 'quizId');
 
 const router = Router();
 
@@ -29,6 +33,7 @@ router.post(
   '/begin',
   authenticate,
   [body('quizId').isInt()],
+  externalQuizGuard,
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);
@@ -141,6 +146,7 @@ router.post(
     body('timeSpent').optional().isInt(),
     body('attemptId').optional().isInt(),
   ],
+  externalQuizGuard,
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);
@@ -309,6 +315,7 @@ router.post(
   '/start',
   authenticate,
   [body('quizId').isInt()],
+  externalQuizGuard,
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);

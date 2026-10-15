@@ -225,7 +225,7 @@ export default function AdminNotificationsPage() {
   const { data: users = [] } = useQuery({
     queryKey: ['users'],
     queryFn: async () => {
-      const response = await api.get('/users')
+      const response = await api.get('/users', { params: { includeExternals: 'true' } })
       return response.data.data || []
     },
   })

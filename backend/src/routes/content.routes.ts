@@ -4,8 +4,12 @@ import { ContentService } from '../services/course.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError } from '../middleware/error.middleware';
 import { DatabaseService } from '../services/database.service';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
+
+// External participants only reach the contents of their reserved catalogue.
+router.use('/:id', authenticate, guardExternalCatalog('content', 'params', 'id'));
 
 const validate = (req: any) => {
   const errors = validationResult(req);
@@ -18,7 +22,7 @@ const validate = (req: any) => {
  * @route GET /api/v1/contents?lessonId=X
  * @desc Get contents for a lesson
  */
-router.get('/', authenticate, async (req: AuthRequest, res, next) => {
+router.get('/', authenticate, guardExternalCatalog('lesson', 'query', 'lessonId'), async (req: AuthRequest, res, next) => {
   try {
     const lessonId = req.query.lessonId as string;
     if (!lessonId) {

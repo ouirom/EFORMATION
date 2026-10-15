@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { NavItem, adminSectionNavItems, userSpaceNavItems } from '@/lib/navigation'
+import { useExternalReferent } from '@/hooks/useExternalReferent'
 import { useTenantFeatures } from '@/lib/tenantSettings'
 import {
   Search,
@@ -57,6 +58,7 @@ export function QuickSearch() {
   const { t } = useTranslation('shared')
   const { t: tLayout } = useTranslation('layout')
   const { user } = useAuth()
+  const externalReferent = useExternalReferent()
   const { chat: chatEnabled, liveSessions: liveEnabled, badges: badgesEnabled } = useTenantFeatures()
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -86,7 +88,7 @@ export function QuickSearch() {
     if (!needle) return []
     const modules = { chat: chatEnabled, liveSessions: liveEnabled, badges: badgesEnabled }
     const candidates: PageMatch[] = [
-      ...userSpaceNavItems(user?.role, modules).map((item) => ({ item, label: tLayout(item.labelKey), section: 'user' as const })),
+      ...userSpaceNavItems(user?.role, modules, { externalReferent }).map((item) => ({ item, label: tLayout(item.labelKey), section: 'user' as const })),
       ...adminSectionNavItems(user?.role, modules).map((item) => ({ item, label: tLayout(item.labelKey), section: 'admin' as const })),
     ]
     return candidates
@@ -94,7 +96,7 @@ export function QuickSearch() {
       // Labels starting with the query first ("rap" -> "Rapports" before "Paramètres de rappel").
       .sort((a, b) => Number(!fold(a.label).startsWith(needle)) - Number(!fold(b.label).startsWith(needle)))
       .slice(0, MAX_PAGE_MATCHES)
-  }, [input, user?.role, tLayout, chatEnabled, liveEnabled, badgesEnabled])
+  }, [input, user?.role, externalReferent, tLayout, chatEnabled, liveEnabled, badgesEnabled])
 
   const showContent = debouncedQuery.length >= 2
   const contentResults = showContent && !isFetching ? results : []

@@ -8,6 +8,7 @@ import { AuditService } from '../services/audit.service';
 import { DatabaseService } from '../services/database.service';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { resolveEntityId } from '../utils/resolvePublicId';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -42,7 +43,8 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
       req.user!.enterpriseId,
       req.user!.directionId,
       req.user!.serviceId,
-      req.user!.subsidiaryId
+      req.user!.subsidiaryId,
+      req.user!.externalEntityId
     );
 
     res.json({
@@ -189,7 +191,10 @@ router.delete(
  * @route GET /api/v1/courses/:id
  * @desc Get course by ID
  */
-router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
+// External participants only reach the courses of their reserved catalogue (404 otherwise).
+const externalCourseGuard = guardExternalCatalog('course', 'params', 'id');
+
+router.get('/:id', authenticate, externalCourseGuard, async (req: AuthRequest, res, next) => {
   try {
     const courseId = await resolveEntityId('courses', req.params.id, req.user!.tenantId);
     const course = await CourseService.findById(req.user!.tenantId, courseId);
@@ -207,7 +212,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
  * @route GET /api/v1/courses/:id/full
  * @desc Get full course structure with modules, lessons, contents
  */
-router.get('/:id/full', authenticate, async (req: AuthRequest, res, next) => {
+router.get('/:id/full', authenticate, externalCourseGuard, async (req: AuthRequest, res, next) => {
   try {
     const courseId = await resolveEntityId('courses', req.params.id, req.user!.tenantId);
 
@@ -233,7 +238,7 @@ router.get('/:id/full', authenticate, async (req: AuthRequest, res, next) => {
  * used by the course detail page instead of assuming every visitor is
  * enrolled and every lesson incomplete.
  */
-router.get('/:id/my-progress', authenticate, async (req: AuthRequest, res, next) => {
+router.get('/:id/my-progress', authenticate, externalCourseGuard, async (req: AuthRequest, res, next) => {
   try {
     const courseId = await resolveEntityId('courses', req.params.id, req.user!.tenantId);
     const tenantId = req.user!.tenantId;
@@ -284,6 +289,7 @@ router.put(
     body('audienceScope').optional().isObject(),
     body('prerequisites').optional().isObject(),
     body('isPublished').optional().isBoolean(),
+    body('visibleToExternals').optional().isBoolean().toBoolean(),
   ],
   async (req: AuthRequest, res, next) => {
     try {
@@ -306,6 +312,11 @@ router.put(
       await AuditService.log(req.user!.tenantId, req.user!.id, 'COURSE_UPDATED', 'courses', courseId, {
         fields: Object.keys(req.body),
       });
+      if (req.body.visibleToExternals !== undefined) {
+        await AuditService.log(req.user!.tenantId, req.user!.id, 'COURSE_EXTERNAL_VISIBILITY_CHANGED', 'courses', courseId, {
+          visibleToExternals: !!req.body.visibleToExternals,
+        });
+      }
 
       res.json({
         success: true,

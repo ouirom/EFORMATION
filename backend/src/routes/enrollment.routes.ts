@@ -5,6 +5,7 @@ import { DatabaseService } from '../services/database.service';
 import { AuditService } from '../services/audit.service';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { db, IS_PG } from '../database/db-helpers';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -44,6 +45,8 @@ router.post(
   '/',
   authenticate,
   [body('courseId').isInt()],
+  // An external can only enroll in a course of their reserved catalogue.
+  guardExternalCatalog('course', 'body', 'courseId'),
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);

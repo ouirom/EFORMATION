@@ -11,6 +11,10 @@ export const helpTopics: HelpTopic[] = [
   { pattern: '/register', key: 'register' },
   { pattern: '/forgot-password', key: 'forgotPassword' },
   { pattern: '/reset-password', key: 'resetPassword' },
+  { pattern: '/external/login', key: 'externalLogin' },
+  { pattern: '/external/register', key: 'externalRegister' },
+  { pattern: '/external/activate', key: 'externalActivate' },
+  { pattern: '/security/not-me', key: 'notMe' },
 
   // --- Learner ---
   { pattern: '/dashboard', key: 'dashboard' },
@@ -37,11 +41,13 @@ export const helpTopics: HelpTopic[] = [
   { pattern: '/ai-tutor', key: 'aiTutor' },
   { pattern: '/content-upload', key: 'contentUpload' },
   { pattern: '/my-team', key: 'myTeam' },
+  { pattern: '/my-externals', key: 'myExternals' },
 
   // --- Admin ---
   { pattern: '/admin', key: 'adminHome' },
   { pattern: '/admin/analytics', key: 'adminAnalytics' },
   { pattern: '/admin/users', key: 'adminUsers' },
+  { pattern: '/admin/externals', key: 'adminExternals' },
   { pattern: '/admin/courses', key: 'adminCourses' },
   { pattern: '/admin/courses/:id/edit', key: 'adminCourseEdit' },
   { pattern: '/admin/assignments', key: 'adminAssignments' },
@@ -57,9 +63,11 @@ export const helpTopics: HelpTopic[] = [
   { pattern: '/admin/import', key: 'adminImport' },
   { pattern: '/admin/platform', key: 'adminPlatform' },
   { pattern: '/admin/email-settings', key: 'adminEmailSettings' },
+  { pattern: '/admin/sso-settings', key: 'adminSsoSettings' },
   { pattern: '/admin/livekit-settings', key: 'adminLiveKitSettings' },
   { pattern: '/admin/recording-settings', key: 'adminRecordingSettings' },
   { pattern: '/admin/logs', key: 'adminLogs' },
+  { pattern: '/admin/connections', key: 'adminConnections' },
 
   // --- Fallback ---
   { pattern: '*', key: 'fallback' },

@@ -6,8 +6,12 @@ import { db, IS_PG } from '../database/db-helpers';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { TenantSettingsService } from '../services/tenant-settings.service';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
+
+// External participants only reach the quizzes of their reserved catalogue.
+router.use('/:id', authenticate, guardExternalCatalog('quiz', 'params', 'id'));
 
 const validate = (req: any) => {
   const errors = validationResult(req);
@@ -18,7 +22,7 @@ const validate = (req: any) => {
 
 // ==================== QUIZZES ====================
 
-router.get('/', authenticate, asyncHandler(async (req: AuthRequest, res) => {
+router.get('/', authenticate, guardExternalCatalog('lesson', 'query', 'lessonId'), asyncHandler(async (req: AuthRequest, res) => {
   const lessonId = req.query.lessonId as string;
   let query = `SELECT q.*, l.title as lesson_title,
                       (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) as question_count

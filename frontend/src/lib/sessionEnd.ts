@@ -66,3 +66,33 @@ export function hasSessionReplacedFlag(): boolean {
 export function clearSessionReplacedFlag(): void {
   sessionStorage.removeItem(SESSION_REPLACED_KEY)
 }
+
+/** sessionStorage key of the message shown on the sign-in page after an access end date passed. */
+export const ACCESS_EXPIRED_KEY = 'accessExpired'
+
+/**
+ * Signs this browser out because the account's access ended (external
+ * participants, 401 ACCESS_EXPIRED): the external sign-in page then shows the
+ * server's message (« Votre accès a expiré le … »).
+ */
+export function endExpiredAccess(message: string | undefined): void {
+  if (ending) return
+  ending = true
+  const role = roleFromAccessToken(localStorage.getItem('accessToken'))
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+  sessionStorage.setItem(ACCESS_EXPIRED_KEY, message || '')
+  window.location.href = loginPathForRole(role)
+}
+
+/**
+ * The message left by endExpiredAccess, or null. Kept until the next sign-in
+ * attempt (clearAccessExpiredMessage), so a double render can't use it up.
+ */
+export function peekAccessExpiredMessage(): string | null {
+  return sessionStorage.getItem(ACCESS_EXPIRED_KEY)
+}
+
+export function clearAccessExpiredMessage(): void {
+  sessionStorage.removeItem(ACCESS_EXPIRED_KEY)
+}

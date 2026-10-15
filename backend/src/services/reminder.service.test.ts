@@ -181,4 +181,32 @@ describe('ReminderService.runDailyAssignmentReminders', () => {
     expect(result.escalationsSent).toBe(0);
     expect(mockedSend).not.toHaveBeenCalled();
   });
+
+  it("escalates an external's overdue course to their entity's referent, or to the admins without one", async () => {
+    const route = (referent: boolean) =>
+      mockedQuery.mockImplementation((query: string) => {
+        if (query.includes('FROM course_assignments')) {
+          return Promise.resolve([makeAssignmentRow({ due_date: daysFromNow(-1), role: 'externe', external_entity_id: 5, external_entity_name: 'Cabinet' })]);
+        }
+        if (query.includes('FROM assignment_reminders')) return Promise.resolve([]);
+        if (query.includes('JOIN users r ON r.id = ee.referent_user_id')) {
+          return Promise.resolve(referent ? [{ id: 2, display_name: 'Mona', role: 'manager' }] : []);
+        }
+        if (query.includes("role = 'admin'")) return Promise.resolve([{ id: 1, display_name: 'Admin', role: 'admin' }]);
+        return Promise.resolve([]);
+      });
+
+    route(true);
+    expect((await ReminderService.runDailyAssignmentReminders()).escalationsSent).toBe(1);
+    let escalations = mockedSend.mock.calls.filter(([p]) => p.userId !== 42).map(([p]) => p);
+    expect(escalations.map((p) => p.userId)).toEqual([2, 2]);
+    expect(escalations[0].actionUrl).toContain('/my-externals?tab=active');
+
+    mockedSend.mockClear();
+    route(false);
+    expect((await ReminderService.runDailyAssignmentReminders()).escalationsSent).toBe(1);
+    escalations = mockedSend.mock.calls.filter(([p]) => p.userId !== 42).map(([p]) => p);
+    expect(escalations.map((p) => p.userId)).toEqual([1, 1]);
+    expect(escalations[0].actionUrl).toContain('/admin/externals?tab=active');
+  });
 });

@@ -3,6 +3,7 @@ import { body, param, validationResult } from 'express-validator';
 import { DatabaseService } from '../services/database.service';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
+import { andExternalCourseCondition, ExternalCatalogService } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -22,14 +23,17 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
   try {
     const userId = req.user!.id;
     const tenantId = req.user!.tenantId;
+    // External participants: favorites of courses (and their lessons) outside
+    // their catalogue are not returned (no-op for staff).
+    const ext = andExternalCourseCondition('c', req.user);
 
     const courseFavorites = await DatabaseService.query<any>(
       `SELECT f.id, f.favoritable_id as item_id, f.created_at, c.public_id, c.title
        FROM favorites f
        JOIN courses c ON c.id = f.favoritable_id
        WHERE f.user_id = @userId AND f.tenant_id = @tenantId
-         AND f.favoritable_type = 'course' AND c.deleted_at IS NULL`,
-      { userId, tenantId }
+         AND f.favoritable_type = 'course' AND c.deleted_at IS NULL${ext.sql}`,
+      { userId, tenantId, ...ext.params }
     );
 
     const lessonFavorites = await DatabaseService.query<any>(
@@ -42,8 +46,8 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
        JOIN modules m ON m.id = l.module_id
        JOIN courses c ON c.id = m.course_id
        WHERE f.user_id = @userId AND f.tenant_id = @tenantId
-         AND f.favoritable_type = 'lesson' AND l.deleted_at IS NULL`,
-      { userId, tenantId }
+         AND f.favoritable_type = 'lesson' AND l.deleted_at IS NULL${ext.sql}`,
+      { userId, tenantId, ...ext.params }
     );
 
     const favorites = [
@@ -106,6 +110,8 @@ router.post(
       if (target.length === 0) {
         throw NotFoundError(type === 'course' ? 'Course' : 'Lesson');
       }
+      // An external can't favorite a course (or lesson) outside their catalogue: 404 like an unknown one.
+      await ExternalCatalogService.assertVisible(type, id, tenantId, req.user);
 
       const existing = await DatabaseService.query<{ id: number }>(
         `SELECT id FROM favorites

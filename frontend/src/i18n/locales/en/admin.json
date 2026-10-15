@@ -186,7 +186,9 @@
       "active": "Active",
       "suspended": "Suspended",
       "deactivated": "Deactivated",
-      "inactive": "Inactive"
+      "inactive": "Inactive",
+      "invited": "Invited",
+      "expired": "Expired"
     },
     "inactivityPolicy": {
       "title": "Automatic suspension for inactivity",
@@ -255,7 +257,9 @@
     "filters": {
       "searchPlaceholder": "Search by name or email...",
       "allRoles": "All roles",
-      "allStatuses": "All statuses"
+      "allStatuses": "All statuses",
+      "includeExternals": "Include external participants",
+      "includeExternalsHint": "External participants are managed in Administration > External participants; tick to also list them here."
     },
     "table": {
       "user": "User",
@@ -441,6 +445,12 @@
       "cancel": "Cancel",
       "saving": "Saving...",
       "save": "Save"
+    },
+    "externals": {
+      "switch": "Visible to external participants",
+      "hint": "Off (default): the course is hidden from external participants, except those already enrolled in it or to whom it is assigned (directly or through their partner entity).",
+      "badge": "Externals",
+      "badgeHint": "Visible to external participants"
     }
   },
   "courseEdit": {
@@ -654,7 +664,8 @@
         "service": "Department",
         "role": "Role",
         "team": "Team",
-        "subsidiary": "Subsidiary"
+        "subsidiary": "Subsidiary",
+        "external_entity": "Partner entity"
       },
       "mandatory": "Mandatory",
       "idFallback": "ID: {{id}}"
@@ -683,7 +694,8 @@
         "direction": "Division",
         "service": "Department",
         "team": "Team",
-        "subsidiary": "Subsidiary"
+        "subsidiary": "Subsidiary",
+        "external_entity": "Partner entity (external participants)"
       },
       "searchUsers": "Search for users",
       "searchPlaceholder": "Search by name or email...",
@@ -695,7 +707,8 @@
       "dueDate": "Due date (optional)",
       "cancel": "Cancel",
       "assigning": "Assigning...",
-      "assignButton": "Assign"
+      "assignButton": "Assign",
+      "externalEntityHint": "Every active external participant of the entity, including those who join it later. The course becomes accessible to them even if it is not « Visible to external participants ». When late, the administrators are alerted (externals have no manager in the organization)."
     },
     "categoryDialog": {
       "title": "New category",
@@ -1169,6 +1182,18 @@
       "organization_overview": {
         "label": "Organization overview",
         "description": "Stats by enterprise/direction/service"
+      },
+      "external_progress": {
+        "label": "External participants progress by entity",
+        "description": "Per partner entity: active and expired participants, enrollments, completed courses, average progress, last activity"
+      },
+      "external_certificates": {
+        "label": "External participants certificates",
+        "description": "Participant, partner entity, course, issue and expiry dates"
+      },
+      "external_access_expiring": {
+        "label": "Accesses ending",
+        "description": "Participant, entity, end of access, days left and referent; without a period: the active accesses to come"
       }
     },
     "toasts": {
@@ -1204,7 +1229,7 @@
       "download": "Download"
     },
     "stats": {
-      "users": "Users",
+      "users": "Staff",
       "courses": "Courses",
       "enrollments": "Enrollments",
       "completion": "Completion",
@@ -1273,8 +1298,15 @@
         "badge_awards": "award date",
         "certificate_issuance": "issue date",
         "activity_log": "action date",
-        "organization_overview": "enrollment date"
+        "organization_overview": "enrollment date",
+        "external_progress": "enrollment date (headcounts: current state)",
+        "external_certificates": "issue date",
+        "external_access_expiring": "end-of-access date (all time: active accesses to come)"
       }
+    },
+    "groups": {
+      "staff": "Staff",
+      "externals": "External participants"
     }
   },
   "organization": {
@@ -1347,7 +1379,7 @@
         "previewNavActive": "Dashboard",
         "previewNavItem1": "My courses",
         "previewNavItem2": "Certificates",
-        "previewBadge": "External participant · Company",
+        "previewBadge": "External participant · Partner entity",
         "previewButton": "Continue"
       }
     },
@@ -1489,6 +1521,26 @@
           "privacyContactEmail": "Where users exercise their rights (access, correction, erasure).",
           "legalNotice": "Shown on the public \"Legal notice\" page."
         }
+      },
+      "externals": {
+        "externalSelfRegistration": "Self-service access requests",
+        "externalRequireApproval": "Approval by an administrator",
+        "externalAllowedEmailDomains": "Allowed email domains",
+        "externalBlockedEmailDomains": "Refused email domains",
+        "externalDefaultAccessDays": "Default access duration (days)",
+        "externalExpiryReminderDays": "Reminder before the end of access (days)",
+        "unlimited": "Unlimited",
+        "noBlockedDomain": "None",
+        "hints": {
+          "externalSelfRegistration": "External participants can request access from /external/register. Independent from the staff sign-up.",
+          "externalRequireApproval": "On: each request waits for an administrator (Administration > External participants). Off: the account is active at once, with the default access duration.",
+          "externalAllowedEmailDomains": "Only these addresses can request access (e.g. partner-firm.com). Empty = any, except the refused domains.",
+          "externalBlockedEmailDomains": "Addresses refused for access requests (e.g. gmail.com, yahoo.com to require a business address).",
+          "externalDefaultAccessDays": "End of access given on approval or invitation (editable for each participant). 0 = no limit.",
+          "externalExpiryReminderDays": "Email sent to the participant, and a daily digest to administrators, this many days before the end of access. 0 = no reminder.",
+          "externalAllowEntityProposal": "On: the access request form offers « My entity is not in the list »; the administrator creates or links the entity when approving the request. Off: the requester must pick an active partner entity from the list."
+        },
+        "externalAllowEntityProposal": "Propose an entity missing from the list"
       }
     },
     "security": {
@@ -1565,7 +1617,9 @@
         "gamification": "Gamification",
         "personalData": "Personal data",
         "legal": "Legal information",
-        "signInProtection": "Sign-in protection"
+        "signInProtection": "Sign-in protection",
+        "externalRegistration": "Access requests",
+        "externalAccess": "Access duration"
       },
       "defaultValue": "Default: {{value}}",
       "reset": "Reset",
@@ -1574,7 +1628,8 @@
       "unsaved": "Unsaved changes",
       "cancel": "Cancel",
       "save": "Save",
-      "invalidFields": "Invalid value: {{fields}}"
+      "invalidFields": "Invalid value: {{fields}}",
+      "externals": "External participants"
     },
     "structure": {
       "intro": "Enterprise → subsidiary → department → team. The subsidiary is optional: a department belongs to a subsidiary or directly to the enterprise.",
@@ -2005,6 +2060,310 @@
       "closedSessions_other": "{{count}} sessions closed",
       "withTwoFactor": "with code",
       "by": "by {{name}}"
+    }
+  },
+  "externals": {
+    "title": "External participants",
+    "subtitle": "Access requests, invitations and access duration of people from outside the organization.",
+    "tabs": {
+      "pending": "Pending requests",
+      "invited": "Invitations",
+      "active": "Active",
+      "inactive": "Expired / deactivated",
+      "entities": "Partner entities"
+    },
+    "filters": {
+      "search": "Search by name or email...",
+      "company": "Filter by company",
+      "entity": "Filter by partner entity",
+      "allEntities": "All partner entities",
+      "noEntity": "No partner entity"
+    },
+    "bulk": {
+      "selected_one": "{{count}} request selected",
+      "selected_other": "{{count}} requests selected",
+      "approve": "Approve selection",
+      "reject": "Reject selection",
+      "selectAll": "Select all"
+    },
+    "columns": {
+      "person": "Participant",
+      "company": "Company",
+      "jobTitle": "Job title",
+      "requestedAt": "Requested on",
+      "invitedAt": "Invited on",
+      "lastLogin": "Last sign-in",
+      "progress": "Progress (courses)",
+      "accessEnd": "End of access",
+      "status": "Status",
+      "actions": "Actions",
+      "entity": "Partner entity"
+    },
+    "empty": {
+      "pending": "No pending access request.",
+      "invited": "No pending invitation.",
+      "active": "No active external participant.",
+      "inactive": "No expired or deactivated access."
+    },
+    "actions": {
+      "menu": "Actions",
+      "details": "View details",
+      "edit": "Edit",
+      "approve": "Approve",
+      "reject": "Reject",
+      "resendInvitation": "Resend invitation",
+      "cancelInvitation": "Cancel invitation",
+      "extend": "Extend",
+      "forceLogout": "Force sign-out",
+      "resetPassword": "Send a password reset link",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate"
+    },
+    "noLimit": "No limit",
+    "endsSoon": "soon",
+    "never": "Never",
+    "cancel": "Cancel",
+    "statuses": {
+      "pending": "Pending",
+      "invited": "Invited",
+      "active": "Active",
+      "expired": "Expired",
+      "deactivated": "Deactivated",
+      "suspended": "Suspended"
+    },
+    "toasts": {
+      "error": "The action could not be completed.",
+      "approved_one": "{{count}} request approved.",
+      "approved_other": "{{count}} requests approved.",
+      "skipped_one": "{{count}} skipped (already handled).",
+      "skipped_other": "{{count}} skipped (already handled).",
+      "rejected_one": "{{count}} request rejected.",
+      "rejected_other": "{{count}} requests rejected.",
+      "invited": "Invitation sent to {{email}}.",
+      "updated": "Participant updated.",
+      "extended": "Access extended.",
+      "reactivated": "Access reactivated.",
+      "deactivate": "Access deactivated.",
+      "forceLogout": "All sessions were closed.",
+      "resetPassword": "Reset link sent.",
+      "cancelInvitation": "Invitation cancelled.",
+      "resendInvitation": "New invitation sent.",
+      "needsEntity_one": "{{count}} request without a partner entity was not approved.",
+      "needsEntity_other": "{{count}} requests without a partner entity were not approved."
+    },
+    "confirm": {
+      "deactivate": {
+        "title": "Deactivate access?",
+        "description": "{{name}} ({{email}}) will no longer be able to sign in and their open sessions are closed. You can reactivate them from the \"Expired / deactivated\" tab.",
+        "confirm": "Deactivate"
+      },
+      "forceLogout": {
+        "title": "Force sign-out?",
+        "description": "{{name}} will be signed out of every device. Their access stays active.",
+        "confirm": "Sign out"
+      },
+      "resetPassword": {
+        "title": "Send a reset link?",
+        "description": "{{email}} will receive an email to choose a new password (link valid 1 hour).",
+        "confirm": "Send"
+      },
+      "cancelInvitation": {
+        "title": "Cancel the invitation?",
+        "description": "The link sent to {{email}} will stop working and the invited account is removed.",
+        "confirm": "Cancel invitation"
+      },
+      "resendInvitation": {
+        "title": "Resend the invitation?",
+        "description": "A new link (valid 7 days) is sent to {{email}}; the previous one stops working.",
+        "confirm": "Resend"
+      }
+    },
+    "approve": {
+      "title_one": "Approve the request",
+      "title_other": "Approve {{count}} requests",
+      "description": "The account becomes active until the chosen end of access and the participant is notified by email.",
+      "confirm": "Approve",
+      "entityTitle": "Partner entity",
+      "createProposed_one": "Create the proposed entity: {{names}}",
+      "createProposed_other": "Create the proposed entities: {{names}}",
+      "createProposedHint": "An existing entity with the same name is reused (no duplicate).",
+      "linkExisting": "Link to an existing partner entity",
+      "withoutEntity_one": "{{count}} request has neither entity nor proposal: it will only be approved by linking it to an existing entity.",
+      "withoutEntity_other": "{{count}} requests have neither entity nor proposal: they will only be approved by linking them to an existing entity."
+    },
+    "reject": {
+      "title_one": "Reject the request",
+      "title_other": "Reject {{count}} requests",
+      "description": "The reason is emailed to the requester. The request is removed; the person can apply again later.",
+      "reason": "Reason",
+      "confirm": "Reject"
+    },
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "displayName": "Full name",
+      "email": "Email",
+      "company": "Company",
+      "jobTitle": "Job title",
+      "phone": "Phone",
+      "accessEnd": "End of access",
+      "accessEndDefault_one": "Default: {{count}} day from today.",
+      "accessEndDefault_other": "Default: {{count}} days from today.",
+      "accessEndUnlimited": "Empty = no limit (your organization's setting).",
+      "entity": "Partner entity",
+      "chooseEntity": "Choose a partner entity…"
+    },
+    "invite": {
+      "button": "Invite a participant",
+      "title": "Invite an external participant",
+      "description": "They receive an email with a personal link (valid 7 days, single use) to choose their password, then sign in from the external participants area.",
+      "hint": "Leave the end of access empty to apply your organization's default duration.",
+      "send": "Send invitation",
+      "noEntity": "No active partner entity: create one in the « Partner entities » tab."
+    },
+    "edit": {
+      "title": "Edit participant",
+      "endHint": "Empty end of access = no limit.",
+      "pastWarning": "Past date: access is cut at once, open sessions included.",
+      "save": "Save"
+    },
+    "extend": {
+      "title": "Extend access for {{name}}",
+      "description": "Choose the new end of access.",
+      "confirm": "Extend",
+      "current": "Current end of access: {{date}}.",
+      "currentNone": "No end of access at the moment.",
+      "plusDays_one": "+{{count}} day",
+      "plusDays_other": "+{{count}} days",
+      "untilDate": "Until"
+    },
+    "reactivate": {
+      "title": "Reactivate access for {{name}}",
+      "description": "The account is active again until the new end of access and the participant is notified by email.",
+      "confirm": "Reactivate"
+    },
+    "details": {
+      "title": "External participant",
+      "courses": "Courses",
+      "noCourses": "No course yet.",
+      "completed": "Completed"
+    },
+    "entities": {
+      "none": "No entity",
+      "proposed": "Proposed: {{name}}",
+      "proposalHint": "Entity typed by the requester, missing from the list: create or link it when approving.",
+      "search": "Search a partner entity (name, type, contact)...",
+      "statusFilter": "Entity status",
+      "new": "New partner entity",
+      "empty": "No partner entity.",
+      "noExternals": "No participant",
+      "showExternals": "See its participants",
+      "statuses": {
+        "all": "All",
+        "active": "Active",
+        "inactive": "Deactivated"
+      },
+      "columns": {
+        "name": "Partner entity",
+        "contact": "Contact",
+        "contract": "Contract ref.",
+        "externals": "Participants",
+        "status": "Status",
+        "referent": "Internal referent"
+      },
+      "counts": {
+        "active_one": "{{count}} active",
+        "active_other": "{{count}} active",
+        "pending_one": "{{count}} pending",
+        "pending_other": "{{count}} pending",
+        "invited_one": "{{count}} invited",
+        "invited_other": "{{count}} invited",
+        "expired_one": "{{count}} expired",
+        "expired_other": "{{count}} expired"
+      },
+      "actions": {
+        "details": "Details",
+        "edit": "Edit",
+        "deactivate": "Deactivate the entity",
+        "reactivate": "Reactivate"
+      },
+      "toasts": {
+        "created": "Partner entity created.",
+        "updated": "Partner entity updated.",
+        "deactivated_one": "Entity deactivated: {{count}} participant deactivated.",
+        "deactivated_other": "Entity deactivated: {{count}} participants deactivated.",
+        "reactivated": "Entity reactivated. Its participants stay deactivated: reactivate them one by one."
+      },
+      "confirm": {
+        "deactivate": {
+          "title": "Deactivate « {{name}} »?",
+          "description_one": "{{count}} participant of this entity (active, invited or pending) will be deactivated and signed out at once. Reactivating the entity later will not reactivate people: they must be reactivated one by one.",
+          "description_other": "{{count}} participants of this entity (active, invited or pending) will be deactivated and signed out at once. Reactivating the entity later will not reactivate people: they must be reactivated one by one.",
+          "confirm": "Deactivate the entity"
+        },
+        "reactivate": {
+          "title": "Reactivate « {{name}} »?",
+          "description": "The entity shows again in the access request list and can receive invitations and assignments again. Its deactivated participants are NOT reactivated automatically: reactivate them one by one from the « Expired / deactivated » tab.",
+          "confirm": "Reactivate the entity"
+        }
+      },
+      "fields": {
+        "name": "Name",
+        "type": "Type (firm, contractor...)",
+        "contactName": "Contact name",
+        "contactEmail": "Contact email",
+        "contactPhone": "Contact phone",
+        "contractReference": "Contract reference",
+        "notes": "Notes"
+      },
+      "dialog": {
+        "createTitle": "New partner entity",
+        "editTitle": "Edit the partner entity",
+        "description": "Requesters see the name in the access request form (while the entity is active); contacts and notes stay internal.",
+        "save": "Save"
+      },
+      "details": {
+        "title": "Partner entity",
+        "externals_one": "{{count}} participant",
+        "externals_other": "{{count}} participants",
+        "certificates": "Certificates",
+        "certificatesTitle": "Certificates earned",
+        "noCertificates": "No certificate yet."
+      }
+    },
+    "referentMode": {
+      "subtitle": "The external participants of the partner entities you are the internal referent of.",
+      "banner": "You are an internal referent: you only see your partner entities and their participants. You can approve or reject their requests, invite them, extend their access up to {{date}} at the latest, deactivate or reactivate them. Managing entities and requests proposing a new entity stay with the administrators.",
+      "capHint": "As a referent, the end of access is {{date}} at the latest (the organization's default duration). Beyond that, ask an administrator.",
+      "beyondCap": "beyond your limit"
+    },
+    "referent": {
+      "label": "Internal referent",
+      "hint": "The referent (administrator, director, manager or supervisor) manages this entity's participants from their own space and receives their notifications; without a referent, the administrators do.",
+      "choose": "Choose a referent…",
+      "change": "Change",
+      "remove": "Remove the referent",
+      "searchPlaceholder": "Search by name or email",
+      "noCandidate": "No staff member matches.",
+      "none": "None (administrators)",
+      "roles": {
+        "admin": "Administrator",
+        "director": "Director",
+        "manager": "Manager",
+        "supervisor": "Supervisor"
+      }
+    },
+    "stats": {
+      "ariaLabel": "External participants figures",
+      "pending": "Pending requests",
+      "invited": "Invitations",
+      "active": "Active",
+      "inactive": "Expired / deactivated",
+      "entities": "Active partner entities",
+      "completionsThisMonth": "Courses completed this month",
+      "certificatesThisMonth": "Certificates this month",
+      "endingSoon_one": "{{count}} access ending soon",
+      "endingSoon_other": "{{count}} accesses ending soon"
     }
   }
 }

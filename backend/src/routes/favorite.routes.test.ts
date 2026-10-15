@@ -161,3 +161,66 @@ describe('GET /favorites', () => {
     expect(response.body.data[1]).toMatchObject({ type: 'course', itemId: 5, title: 'Cours X' });
   });
 });
+
+describe('favorites of external participants (reserved catalogue)', () => {
+  const externalToken = tokenFor({ id: 38, tenantId: 10, email: 'ext@partner.com', role: 'externe' });
+  const externalLookup = () => mockAuthLookup({ id: 38, role: 'externe', email: 'ext@partner.com', external_entity_id: 5 });
+  /** Course 8 is in the external's catalogue, course 9 is not; lesson 17 belongs to course 9. */
+  const VISIBLE = new Set([8]);
+
+  beforeEach(() => {
+    mockedQuery.mockReset();
+    mockedExecute.mockReset();
+    mockedExecute.mockResolvedValue({ rowsAffected: 1 });
+  });
+
+  function mockDb(lookup: Record<string, any>) {
+    mockedQuery.mockImplementation((query: string, params: any = {}) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([lookup]);
+      if (query.startsWith('SELECT id FROM courses') || query.startsWith('SELECT id FROM lessons')) return Promise.resolve([{ id: params.id }]);
+      if (query.startsWith('SELECT c.id AS course_id FROM courses c')) return Promise.resolve([{ course_id: params.id }]);
+      if (query.startsWith('SELECT m.course_id FROM lessons')) return Promise.resolve([{ course_id: 9 }]);
+      if (query.startsWith('SELECT c.id FROM courses c WHERE c.id = @courseId')) {
+        return Promise.resolve(VISIBLE.has(Number(params.courseId)) ? [{ id: params.courseId }] : []);
+      }
+      return Promise.resolve([]);
+    });
+  }
+  const favoriteQueries = () => mockedQuery.mock.calls.filter(([q]: [string]) => q.includes('FROM favorites f'));
+
+  it('only lists favorites whose course is in the catalogue', async () => {
+    mockDb(externalLookup());
+    const res = await request(makeApp()).get('/favorites').set('Authorization', `Bearer ${externalToken}`);
+
+    expect(res.status).toBe(200);
+    const queries = favoriteQueries();
+    expect(queries).toHaveLength(2); // course and lesson favorites
+    for (const [sql, params] of queries) {
+      expect(sql).toContain('visible_to_externals');
+      expect(params).toMatchObject({ extUserId: 38, extEntityId: 5 });
+    }
+  });
+
+  it('404s when favoriting a course or a lesson outside the catalogue, and adds one inside it', async () => {
+    mockDb(externalLookup());
+    const hiddenCourse = await request(makeApp()).post('/favorites').set('Authorization', `Bearer ${externalToken}`).send({ type: 'course', id: 9 });
+    expect(hiddenCourse.status).toBe(404);
+    const hiddenLesson = await request(makeApp()).post('/favorites').set('Authorization', `Bearer ${externalToken}`).send({ type: 'lesson', id: 17 });
+    expect(hiddenLesson.status).toBe(404);
+    expect(mockedExecute.mock.calls.some(([q]: [string]) => q.startsWith('INSERT INTO favorites'))).toBe(false);
+
+    const visible = await request(makeApp()).post('/favorites').set('Authorization', `Bearer ${externalToken}`).send({ type: 'course', id: 8 });
+    expect(visible.status).toBe(201);
+    expect(mockedExecute.mock.calls.some(([q]: [string]) => q.startsWith('INSERT INTO favorites'))).toBe(true);
+  });
+
+  it('leaves staff untouched (no catalogue filter, no extra query)', async () => {
+    mockDb(mockAuthLookup());
+    await request(makeApp()).get('/favorites').set('Authorization', `Bearer ${agentToken}`);
+    for (const [sql] of favoriteQueries()) expect(sql).not.toContain('visible_to_externals');
+
+    const res = await request(makeApp()).post('/favorites').set('Authorization', `Bearer ${agentToken}`).send({ type: 'course', id: 9 });
+    expect(res.status).toBe(201);
+    expect(mockedQuery.mock.calls.some(([q]: [string]) => q.includes('visible_to_externals'))).toBe(false);
+  });
+});

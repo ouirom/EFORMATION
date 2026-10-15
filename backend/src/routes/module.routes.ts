@@ -5,6 +5,7 @@ import { authenticate, authorize, AuthRequest } from '../middleware/auth.middlew
 import { BadRequestError } from '../middleware/error.middleware';
 import { DatabaseService } from '../services/database.service';
 import { resolveEntityId } from '../utils/resolvePublicId';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -19,7 +20,7 @@ const validate = (req: any) => {
  * @route GET /api/v1/modules?courseId=X
  * @desc Get modules for a course
  */
-router.get('/', authenticate, async (req: AuthRequest, res, next) => {
+router.get('/', authenticate, guardExternalCatalog('course', 'query', 'courseId'), async (req: AuthRequest, res, next) => {
   try {
     const rawCourseId = req.query.courseId as string;
     if (!rawCourseId) {

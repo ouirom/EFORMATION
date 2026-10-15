@@ -157,6 +157,25 @@ describe('POST /auth/login status handling', () => {
     expect(response.body.error.message).toContain(expectedSubstring);
   });
 
+  it('tells a pending external their request awaits the organization, not only an administrator', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users') && query.includes('WHERE email = @email')) {
+        return Promise.resolve([mockUserRow({ status: 'pending', role: 'externe' })]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp())
+      .post('/auth/login')
+      .set('X-Tenant-Id', '10')
+      .send({ email: 'user@test.com', password: 'whatever' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.message).toBe(
+      "Votre demande d'accès est en attente de validation par l'organisation (votre interlocuteur ou un administrateur)."
+    );
+  });
+
   it('logs in successfully for an active account and records last_login_at', async () => {
     const realHash = await bcrypt.hash('password123', 4);
 
@@ -241,6 +260,21 @@ describe('POST /auth/register/external', () => {
     );
   });
 
+  it('tells the requester the organization (contact person or admin) will review it, in the response and the email', async () => {
+    // Another address: the auth rate limit is keyed on the email.
+    const response = await request(makeApp())
+      .post('/auth/register/external')
+      .set('X-Tenant-Id', '10')
+      .send({ ...valid, email: 'trainer@cabinet.com' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const neutral = "en attente de validation par l'organisation (votre interlocuteur ou un administrateur)";
+    expect(response.body.data.message).toContain(neutral);
+    const confirmation = mockedSend.mock.calls.map(([p]) => p).find((p) => p.userId === 60);
+    expect(confirmation.body).toContain(neutral);
+    expect(confirmation.body).not.toContain("d'activation par un administrateur");
+  });
+
   it('requires the company', async () => {
     const response = await request(makeApp())
       .post('/auth/register/external')
@@ -249,5 +283,80 @@ describe('POST /auth/register/external', () => {
 
     expect(response.status).toBe(400);
     expect(mockedQuery).not.toHaveBeenCalledWith(expect.stringContaining('INSERT INTO users'), expect.anything());
+  });
+});
+
+describe('POST /auth/register/external: the organization rules for externals', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { TenantSettingsService } = require('../services/tenant-settings.service');
+  const valid = {
+    email: 'consultant@cabinet.com',
+    password: 'Password123!',
+    displayName: 'Awa Konan',
+    company: 'Cabinet Conseil',
+  };
+
+  function withSettings(settings: Record<string, any>) {
+    TenantSettingsService.clearCache();
+    mockedQuery.mockReset();
+    mockedExecute.mockReset();
+    mockedExecute.mockResolvedValue({ rowsAffected: 1 });
+    mockedSend.mockResolvedValue({ id: 1, status: 'sent', channel: 'email' });
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM tenant_settings')) return Promise.resolve([settings]);
+      if (query.includes('INSERT INTO users')) return Promise.resolve([{ id: 61 }]);
+      if (query.includes("role = 'admin'")) return Promise.resolve([{ id: 7 }]);
+      return Promise.resolve([]);
+    });
+  }
+  const send = (body: Record<string, any> = {}) =>
+    request(makeApp()).post('/auth/register/external').set('X-Tenant-Id', '10').send({ ...valid, ...body });
+
+  it('follows the external switch, not the staff one', async () => {
+    withSettings({ allow_self_registration: false, external_self_registration: true });
+    expect((await send()).status).toBe(201);
+
+    withSettings({ allow_self_registration: true, external_self_registration: false });
+    const closed = await send();
+    expect(closed.status).toBe(403);
+    expect(closed.body.error.code).toBe('REGISTRATION_CLOSED');
+  });
+
+  it('applies the allowed and blocked domains for externals (not the staff list)', async () => {
+    withSettings({ allowed_email_domains: 'belife.ci', external_blocked_email_domains: 'gmail.com,yahoo.fr' });
+    expect((await send()).status).toBe(201);
+
+    withSettings({ external_blocked_email_domains: 'gmail.com,yahoo.fr' });
+    const blocked = await send({ email: 'someone@gmail.com' });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('EMAIL_DOMAIN_NOT_ALLOWED');
+
+    withSettings({ external_allowed_email_domains: 'partner.com' });
+    expect((await send()).status).toBe(403);
+    expect((await send({ email: 'awa@partner.com' })).status).toBe(201);
+  });
+
+  it('activates at once with the default end date when approval is off', async () => {
+    withSettings({ external_require_approval: false, external_default_access_days: 30 });
+    const res = await send();
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.pending).toBe(false);
+    const insertCall = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('INSERT INTO users'));
+    expect(insertCall[1]).toMatchObject({ status: 'active', isActive: true });
+    const endUpdate = mockedExecute.mock.calls.find(([q]: [string]) => q.includes('SET access_expires_at'));
+    expect(endUpdate[0]).toMatch(/\D30\D/);
+    // Nobody to notify: no approval needed.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mockedSend).not.toHaveBeenCalledWith(expect.objectContaining({ userId: 7 }));
+  });
+
+  it('keeps requests pending by default and points the admins to the externals page', async () => {
+    withSettings({});
+    const res = await send();
+    expect(res.body.data.pending).toBe(true);
+    expect(mockedExecute.mock.calls.some(([q]: [string]) => q.includes('SET access_expires_at'))).toBe(false);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mockedSend).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, actionUrl: expect.stringContaining('/admin/externals') }));
   });
 });

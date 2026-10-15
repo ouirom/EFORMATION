@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { COMPLIANCE_GROUPS, LEARNING_GROUPS, PLATFORM_GROUPS, SECURITY_GROUPS } from './settingsFields'
+import { COMPLIANCE_GROUPS, EXTERNAL_GROUPS, LEARNING_GROUPS, PLATFORM_GROUPS, SECURITY_GROUPS } from './settingsFields'
 
-const ALL = [...PLATFORM_GROUPS, ...SECURITY_GROUPS, ...LEARNING_GROUPS, ...COMPLIANCE_GROUPS].flatMap((g) => g.fields)
+const ALL = [...PLATFORM_GROUPS, ...SECURITY_GROUPS, ...LEARNING_GROUPS, ...EXTERNAL_GROUPS, ...COMPLIANCE_GROUPS].flatMap((g) => g.fields)
 
 describe('organization settings fields', () => {
   it('edits each setting in exactly one place', () => {
@@ -26,5 +26,21 @@ describe('organization settings fields', () => {
     const sessions = SECURITY_GROUPS.find((g) => g.titleKey === 'organization.tabs.groups.sessions')!
     const field = sessions.fields.find((f) => f.key === 'singleSessionPerUser')
     expect(field).toMatchObject({ type: 'bool', labelKey: 'organization.settingsDialog.security.singleSessionPerUser' })
+  })
+
+  it('groups the external participants rules in their own tab, with the server bounds', () => {
+    const fields = Object.fromEntries(EXTERNAL_GROUPS.flatMap((g) => g.fields).map((f) => [f.key, f]))
+    expect(Object.keys(fields).sort()).toEqual([
+      'externalAllowEntityProposal',
+      'externalAllowedEmailDomains',
+      'externalBlockedEmailDomains',
+      'externalDefaultAccessDays',
+      'externalExpiryReminderDays',
+      'externalRequireApproval',
+      'externalSelfRegistration',
+    ])
+    expect(fields.externalDefaultAccessDays).toMatchObject({ type: 'int', min: 0, max: 3650 })
+    expect(fields.externalExpiryReminderDays).toMatchObject({ type: 'int', min: 0, max: 90 })
+    expect(fields.externalBlockedEmailDomains).toMatchObject({ type: 'domains', emptyLabelKey: 'organization.settingsDialog.externals.noBlockedDomain' })
   })
 })

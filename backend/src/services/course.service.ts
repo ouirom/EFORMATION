@@ -4,6 +4,7 @@ import { Course, Module, Lesson, Content, AudienceScope, PaginationParams, Filte
 import { NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { teamAssignmentClause } from '../utils/teamAssignment';
+import { externalCourseCondition, externalEntityAssignmentClause, isExternalUser } from './external-catalog.service';
 import { logger } from '../utils/logger';
 
 interface CreateCourseDTO {
@@ -27,6 +28,8 @@ interface UpdateCourseDTO {
   audienceScope?: AudienceScope;
   prerequisites?: { courseIds?: number[]; badgeIds?: number[] };
   isPublished?: boolean;
+  /** « Visible par les intervenants externes » (reserved catalogue, migration 049). */
+  visibleToExternals?: boolean;
 }
 
 export class CourseService {
@@ -93,6 +96,7 @@ export class CourseService {
       audienceScope: db.parseJsonColumn(course.audience_scope),
       prerequisites: db.parseJsonColumn(course.prerequisites),
       isPublished: course.is_published,
+      visibleToExternals: !!course.visible_to_externals,
       createdBy: course.created_by,
       createdAt: course.created_at,
       updatedAt: course.updated_at,
@@ -115,7 +119,8 @@ export class CourseService {
     userEnterpriseId?: number,
     userDirectionId?: number,
     userServiceId?: number,
-    userSubsidiaryId?: number
+    userSubsidiaryId?: number,
+    userExternalEntityId?: number
   ): Promise<{ data: Course[]; total: number }> {
     const { page, limit, sortBy = 'created_at', sortOrder = 'desc' } = pagination;
     const offset = (page - 1) * limit;
@@ -146,7 +151,15 @@ export class CourseService {
     // audienceScopeCondition (course management roles are exempt -- see its own doc
     // comment -- so they see every course in their tenant, including their own
     // unpublished drafts, not just what a learner would be allowed to browse).
-    if (userRole) {
+    if (userRole && isExternalUser({ role: userRole }) && userId) {
+      // External participants (reserved catalogue, migration 049): published courses
+      // they may access (audience scope, enrollment or assignment -- including one to
+      // their partner entity) AND that are open to externals, enrolled or assigned.
+      const user = { id: userId, role: userRole, externalEntityId: userExternalEntityId };
+      const { clause, params: accessParams } = this.withExternalRestriction(this.accessibleCoursesCondition('c', user), user);
+      whereClause += ` AND c.is_published = ${db.bool(true)} AND ${clause}`;
+      Object.assign(params, accessParams);
+    } else if (userRole) {
       const audience = this.audienceScopeCondition('c', {
         role: userRole,
         enterpriseId: userEnterpriseId,
@@ -199,6 +212,7 @@ export class CourseService {
         audienceScope: db.parseJsonColumn(course.audience_scope),
         prerequisites: db.parseJsonColumn(course.prerequisites),
         isPublished: course.is_published,
+        visibleToExternals: !!course.visible_to_externals,
         createdBy: course.created_by,
         createdAt: course.created_at,
         updatedAt: course.updated_at,
@@ -274,7 +288,7 @@ export class CourseService {
    */
   private static accessibleCoursesCondition(
     alias: string,
-    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number }
+    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number; externalEntityId?: number }
   ): { clause: string; params: Record<string, any> } {
     const audience = this.audienceScopeCondition(alias, user);
     if (audience.clause === '1=1') {
@@ -293,6 +307,7 @@ export class CourseService {
           ${user.directionId ? `OR (ca.assignment_type = 'direction' AND ca.target_id = @userDirectionId)` : ''}
           ${user.serviceId ? `OR (ca.assignment_type = 'service' AND ca.target_id = @userServiceId)` : ''}
           OR (ca.assignment_type = 'role' AND ca.target_role = @userRole)
+          ${user.externalEntityId ? `OR ${externalEntityAssignmentClause('ca', 'userExternalEntityId')}` : ''}
           OR ${teamAssignmentClause('ca', 'userId', user.enterpriseId ? 'userEnterpriseId' : null, user.directionId ? 'userDirectionId' : null, user.serviceId ? 'userServiceId' : null, user.subsidiaryId ? 'userSubsidiaryId' : null)}
         )
       )
@@ -300,16 +315,29 @@ export class CourseService {
 
     return {
       clause,
-      params: { ...audience.params, userId: user.id },
+      params: { ...audience.params, userId: user.id, ...(user.externalEntityId ? { userExternalEntityId: user.externalEntityId } : {}) },
     };
+  }
+
+  /**
+   * An external participant's access is further limited to the reserved catalogue
+   * (see external-catalog.service). Unchanged for staff.
+   */
+  private static withExternalRestriction(
+    access: { clause: string; params: Record<string, any> },
+    user: { id: number; role: string; externalEntityId?: number }
+  ): { clause: string; params: Record<string, any> } {
+    const external = externalCourseCondition('c', user);
+    if (external.clause === '1=1') return access;
+    return { clause: `(${access.clause} AND ${external.clause})`, params: { ...access.params, ...external.params } };
   }
 
   static async canAccessCourse(
     tenantId: number,
     courseId: number,
-    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number }
+    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number; externalEntityId?: number }
   ): Promise<boolean> {
-    const { clause, params } = this.accessibleCoursesCondition('c', user);
+    const { clause, params } = this.withExternalRestriction(this.accessibleCoursesCondition('c', user), user);
     const rows = await DatabaseService.query<{ id: number }>(
       `SELECT c.id FROM courses c
        WHERE c.id = @courseId AND c.tenant_id = @tenantId AND c.deleted_at IS NULL AND ${clause}`,
@@ -325,10 +353,10 @@ export class CourseService {
    */
   static async getLessonCatalog(
     tenantId: number,
-    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number },
+    user: { id: number; role: string; enterpriseId?: number; subsidiaryId?: number; directionId?: number; serviceId?: number; externalEntityId?: number },
     options: { status?: string; courseId?: number; mandatory?: boolean; page: number; limit: number }
   ): Promise<{ data: any[]; total: number }> {
-    const { clause, params: accessParams } = this.accessibleCoursesCondition('c', user);
+    const { clause, params: accessParams } = this.withExternalRestriction(this.accessibleCoursesCondition('c', user), user);
     const { page, limit } = options;
     const offset = (page - 1) * limit;
 
@@ -436,6 +464,10 @@ export class CourseService {
     if (data.isPublished !== undefined) {
       updateFields.push('is_published = @isPublished');
       params.isPublished = data.isPublished;
+    }
+    if (data.visibleToExternals !== undefined) {
+      updateFields.push('visible_to_externals = @visibleToExternals');
+      params.visibleToExternals = !!data.visibleToExternals;
     }
 
     if (updateFields.length > 0) {

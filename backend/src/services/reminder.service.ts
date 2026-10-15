@@ -4,7 +4,9 @@ import { NotificationService } from './notification.service';
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { teamAssignmentClauseForUserRow } from '../utils/teamAssignment';
+import { externalEntityAssignmentClauseForUserRow } from './external-catalog.service';
 import { TenantPlatformSettings, TenantSettingsService } from './tenant-settings.service';
+import { ExternalReferentService, externalsPageUrl } from './external-referent.service';
 
 interface PendingAssignmentRow {
   assignment_id: number;
@@ -17,6 +19,10 @@ interface PendingAssignmentRow {
   service_id: number | null;
   direction_id: number | null;
   supervisor_id: number | null;
+  role?: string;
+  /** External participants: their partner entity's name, for the admins' escalation. */
+  external_entity_id?: number | null;
+  external_entity_name?: string | null;
 }
 
 type ReminderType = 'upcoming' | 'urgent' | 'overdue' | 'escalation';
@@ -67,7 +73,9 @@ export class ReminderService {
   static async runDailyAssignmentReminders(): Promise<{ remindersSent: number; escalationsSent: number }> {
     const pending = await DatabaseService.query<PendingAssignmentRow>(
       `SELECT ca.id as assignment_id, ca.tenant_id, ca.course_id, c.title as course_title, ca.due_date,
-              u.id as user_id, u.display_name, u.service_id, u.direction_id, u.supervisor_id
+              u.id as user_id, u.display_name, u.service_id, u.direction_id, u.supervisor_id, u.role,
+              u.external_entity_id,
+              (SELECT xe.name FROM external_entities xe WHERE xe.id = u.external_entity_id) as external_entity_name
        FROM course_assignments ca
        JOIN courses c ON c.id = ca.course_id
        JOIN users u ON (
@@ -77,6 +85,7 @@ export class ReminderService {
          OR (ca.assignment_type = 'direction' AND u.direction_id = ca.target_id)
          OR (ca.assignment_type = 'service' AND u.service_id = ca.target_id)
          OR (ca.assignment_type = 'role' AND u.role = ca.target_role)
+         OR ${externalEntityAssignmentClauseForUserRow('ca', 'u')}
          OR ${teamAssignmentClauseForUserRow('ca', 'u')}
        )
        LEFT JOIN enrollments e ON e.course_id = ca.course_id AND e.user_id = u.id
@@ -106,7 +115,9 @@ export class ReminderService {
       }
 
       if (isEscalationDue(daysUntilDue, settings.escalationDaysOverdue)) {
-        const escalated = await this.escalateToManager(row);
+        // External participants have no manager in the organization: the internal
+        // referent of their partner entity is alerted, or the admins when it has none.
+        const escalated = row.role === 'externe' ? await this.escalateExternal(row) : await this.escalateToManager(row);
         if (escalated) escalationsSent++;
       }
     }
@@ -166,6 +177,37 @@ export class ReminderService {
     });
 
     await this.recordSent(row.tenant_id, row.assignment_id, row.user_id, type);
+    return true;
+  }
+
+  /**
+   * Overdue mandatory course of an external participant: in-app + email to the
+   * internal referent of their partner entity, or to the organization's admins
+   * when the entity has no (active) referent.
+   */
+  private static async escalateExternal(row: PendingAssignmentRow): Promise<boolean> {
+    if (await this.alreadySent(row.assignment_id, row.user_id, 'escalation')) return false;
+    const { recipients: admins } = await ExternalReferentService.recipientsForEntity(row.tenant_id, row.external_entity_id ?? null);
+    if (admins.length === 0) return false;
+
+    const dueDateLabel = new Date(row.due_date).toLocaleDateString('fr-FR');
+    const who = `${row.display_name}${row.external_entity_name ? ` (intervenant externe, ${row.external_entity_name})` : ' (intervenant externe)'}`;
+    for (const admin of admins) {
+      for (const channel of ['in_app', 'email'] as const) {
+        await NotificationService.send({
+          tenantId: row.tenant_id,
+          userId: admin.id,
+          channel,
+          subject: `Formation obligatoire en retard : ${row.display_name}`,
+          body: `Bonjour ${admin.display_name},
+
+${who} n'a pas terminé la formation obligatoire "${row.course_title}" (échéance : ${dueDateLabel}).`,
+          actionUrl: externalsPageUrl(admin.role, 'active'),
+          metadata: { assignmentId: row.assignment_id, courseId: row.course_id, learnerId: row.user_id },
+        }).catch((error) => logger.error('Failed to send external escalation', { error, userId: admin.id }));
+      }
+    }
+    await this.recordSent(row.tenant_id, row.assignment_id, row.user_id, 'escalation');
     return true;
   }
 

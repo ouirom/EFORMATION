@@ -455,6 +455,10 @@ router.get('/', authenticate, authorize('admin', 'director', 'manager'), asyncHa
   if (role) {
     whereClause += ' AND u.role = @role';
     params.role = role;
+  } else if (req.query.includeExternals !== 'true') {
+    // External participants are managed in Administration > Intervenants
+    // externes: staff only unless asked (?includeExternals=true or ?role=externe).
+    whereClause += " AND u.role <> 'externe'";
   }
   if (subsidiaryId) {
     whereClause += ' AND u.subsidiary_id = @subsidiaryId';
@@ -500,7 +504,7 @@ router.get('/', authenticate, authorize('admin', 'director', 'manager'), asyncHa
       params
     ),
     DatabaseService.query<any>(
-      `SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.role, u.job_title, u.external_company, u.is_active, u.status,
+      `SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.role, u.job_title, COALESCE((SELECT xen.name FROM external_entities xen WHERE xen.id = u.external_entity_id), u.external_company) AS external_company, u.is_active, u.status,
               u.enterprise_id, u.subsidiary_id, u.direction_id, u.service_id, u.supervisor_id, u.last_login_at, u.created_at,
               CASE WHEN u.locked_until > ${db.now()} THEN u.locked_until ELSE NULL END as locked_until,
               e.name as enterprise_name, sub.name as subsidiary_name, d.name as direction_name, s.name as service_name,
@@ -834,7 +838,7 @@ router.put(
     }
 
     const users = await DatabaseService.query<any>(
-      `SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.role, u.job_title, u.external_company, u.is_active, u.status,
+      `SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.role, u.job_title, COALESCE((SELECT xen.name FROM external_entities xen WHERE xen.id = u.external_entity_id), u.external_company) AS external_company, u.is_active, u.status,
               u.enterprise_id, u.subsidiary_id, u.direction_id, u.service_id, u.supervisor_id,
               sup.display_name as supervisor_name
        FROM users u

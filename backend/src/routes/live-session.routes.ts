@@ -9,6 +9,7 @@ import { db, IS_PG } from '../database/db-helpers';
 import { LiveKitService } from '../services/livekit.service';
 import { RecordingService } from '../services/recording.service';
 import { requireFeature } from '../services/tenant-settings.service';
+import { andExternalLiveSessionCondition, isExternalUser } from '../services/external-catalog.service';
 
 const router = Router();
 
@@ -38,6 +39,22 @@ const VISIBILITY_CLAUSE = `(
     SELECT 1 FROM enrollments e WHERE e.course_id = ls.course_id AND e.user_id = @userId
   ))
 )`;
+
+/**
+ * 404 « Live session » when an external participant names a session they can't
+ * see (private without access, or linked to a course outside their catalogue).
+ * For the routes that had no visibility check of their own; no-op for staff.
+ */
+async function assertExternalSeesSession(req: AuthRequest, sessionId: number): Promise<void> {
+  if (!isExternalUser(req.user)) return;
+  const ext = andExternalLiveSessionCondition('ls', req.user);
+  const rows = await DatabaseService.query<{ id: number }>(
+    `SELECT ls.id FROM live_sessions ls
+     WHERE ls.id = @sessionId AND ls.tenant_id = @tenantId AND ${VISIBILITY_CLAUSE}${ext.sql}`,
+    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id, ...ext.params }
+  );
+  if (rows.length === 0) throw NotFoundError('Live session');
+}
 
 // The DB and its joins use snake_case (scheduled_at, organizer_id, meeting_link, ...);
 // the frontend's LiveSession type expects camelCase. Centralizing the mapping here means
@@ -82,10 +99,12 @@ router.get('/', authenticate, asyncHandler(async (req: AuthRequest, res) => {
                LEFT JOIN users u ON ls.organizer_id = u.id
                LEFT JOIN courses c ON ls.course_id = c.id
                WHERE ls.tenant_id = @tenantId`;
-  const params: Record<string, any> = { tenantId: req.user!.tenantId, userId: req.user!.id };
+  // External participants: no session linked to a course outside their catalogue (no-op for staff).
+  const ext = andExternalLiveSessionCondition('ls', req.user);
+  const params: Record<string, any> = { tenantId: req.user!.tenantId, userId: req.user!.id, ...ext.params };
 
   if (!MANAGER_ROLES.includes(req.user!.role)) {
-    query += ` AND ${VISIBILITY_CLAUSE}`;
+    query += ` AND ${VISIBILITY_CLAUSE}${ext.sql}`;
   }
   if (status) {
     query += ' AND ls.status = @status';
@@ -109,6 +128,7 @@ router.get('/', authenticate, asyncHandler(async (req: AuthRequest, res) => {
 router.get('/:id', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const sessionId = parseInt(req.params.id, 10);
   const isManager = MANAGER_ROLES.includes(req.user!.role);
+  const ext = andExternalLiveSessionCondition('ls', req.user);
 
   const sessions = await DatabaseService.query<any>(
     `SELECT ls.*, u.display_name as organizer_name, c.title as course_title
@@ -116,8 +136,8 @@ router.get('/:id', authenticate, asyncHandler(async (req: AuthRequest, res) => {
      LEFT JOIN users u ON ls.organizer_id = u.id
      LEFT JOIN courses c ON ls.course_id = c.id
      WHERE ls.id = @sessionId AND ls.tenant_id = @tenantId
-     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}`}`,
-    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id }
+     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}${ext.sql}`}`,
+    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id, ...ext.params }
   );
 
   // A private session the caller can't access looks identical to a
@@ -540,12 +560,13 @@ router.post(
 router.post('/:id/join', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const sessionId = parseInt(req.params.id, 10);
   const isManager = MANAGER_ROLES.includes(req.user!.role);
+  const ext = andExternalLiveSessionCondition('ls', req.user);
 
   const accessible = await DatabaseService.query<{ id: number }>(
     `SELECT ls.id FROM live_sessions ls
      WHERE ls.id = @sessionId AND ls.tenant_id = @tenantId
-     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}`}`,
-    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id }
+     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}${ext.sql}`}`,
+    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id, ...ext.params }
   );
   if (accessible.length === 0) {
     throw NotFoundError('Live session');
@@ -602,12 +623,13 @@ router.post('/:id/livekit-token', authenticate, asyncHandler(async (req: AuthReq
 
   const sessionId = parseInt(req.params.id, 10);
   const isManager = MANAGER_ROLES.includes(req.user!.role);
+  const ext = andExternalLiveSessionCondition('ls', req.user);
 
   const sessions = await DatabaseService.query<{ id: number; status: string; organizer_id: number }>(
     `SELECT ls.id, ls.status, ls.organizer_id FROM live_sessions ls
      WHERE ls.id = @sessionId AND ls.tenant_id = @tenantId
-     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}`}`,
-    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id }
+     ${isManager ? '' : `AND ${VISIBILITY_CLAUSE}${ext.sql}`}`,
+    { sessionId, tenantId: req.user!.tenantId, userId: req.user!.id, ...ext.params }
   );
   if (sessions.length === 0) {
     throw NotFoundError('Live session');
@@ -865,6 +887,7 @@ router.post(
  */
 router.get('/:id/whiteboard', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const sessionId = parseInt(req.params.id, 10);
+  await assertExternalSeesSession(req, sessionId);
 
   const whiteboards = await DatabaseService.query<any>(
     'SELECT * FROM whiteboards WHERE session_id = @sessionId AND tenant_id = @tenantId',
@@ -903,6 +926,7 @@ router.get('/:id/whiteboard', authenticate, asyncHandler(async (req: AuthRequest
 router.put('/:id/whiteboard', authenticate, [body('data').isObject()], asyncHandler(async (req: AuthRequest, res) => {
   validate(req);
   const sessionId = parseInt(req.params.id, 10);
+  await assertExternalSeesSession(req, sessionId);
 
   await DatabaseService.execute(
     `UPDATE whiteboards SET data = @data, updated_at = ${db.now()}

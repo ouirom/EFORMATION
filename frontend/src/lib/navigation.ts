@@ -26,6 +26,7 @@ import {
   Library,
   KeyRound,
   ShieldAlert,
+  Briefcase,
 } from 'lucide-react'
 
 /**
@@ -56,9 +57,23 @@ export const mainNavItems: NavItem[] = [
 
 const myTeamNavItem: NavItem = { icon: Users, labelKey: 'nav.myTeam', path: '/my-team' }
 
+/**
+ * « Intervenants externes » of an internal referent (a director, manager or
+ * supervisor named referent of partner entities): in their own space, scoped to
+ * their entities. Admins use Administration > Intervenants externes instead.
+ */
+export const myExternalsNavItem: NavItem = { icon: Briefcase, labelKey: 'nav.myExternals', path: '/my-externals' }
+
+/** What else than the role shapes the menu. */
+export interface NavOptions {
+  /** The user is the internal referent of at least one partner entity (GET /auth/me). */
+  externalReferent?: boolean
+}
+
 export const adminNavItems: NavItem[] = [
   { icon: BarChart3, labelKey: 'adminNav.analytics', path: '/admin/analytics', tourId: 'analytics' },
   { icon: Users, labelKey: 'adminNav.users', path: '/admin/users', tourId: 'users' },
+  { icon: Briefcase, labelKey: 'adminNav.externals', path: '/admin/externals' },
   { icon: BookOpen, labelKey: 'adminNav.courses', path: '/admin/courses', tourId: 'courses' },
   { icon: UserPlus, labelKey: 'adminNav.assignments', path: '/admin/assignments' },
   { icon: UsersRound, labelKey: 'adminNav.teams', path: '/admin/teams' },
@@ -80,7 +95,7 @@ export const adminNavItems: NavItem[] = [
 ]
 
 // Administration tabs reserved to admins (directors and managers don't see them).
-const ADMIN_ONLY_PATHS = ['/admin/connections']
+const ADMIN_ONLY_PATHS = ['/admin/connections', '/admin/externals']
 
 const platformNavItem: NavItem = { icon: Globe, labelKey: 'adminNav.platform', path: '/admin/platform' }
 
@@ -115,11 +130,20 @@ export function canAccessAdmin(role?: string): boolean {
   return ADMIN_ROLES.includes(role || '')
 }
 
+// Roles that can be named internal referent (backend REFERENT_ROLES, admins aside).
+const REFERENT_ROLES = ['director', 'manager', 'supervisor']
+
+/** Whether this role may be an internal referent with its own « Intervenants externes » entry. */
+export function mayBeExternalReferent(role?: string): boolean {
+  return REFERENT_ROLES.includes(role || '')
+}
+
 /** Tabs of the personal space for this role (the sidebar outside /admin). */
-export function userSpaceNavItems(role?: string, modules: EnabledModules = ALL_MODULES): NavItem[] {
-  const items = TEAM_ROLES.includes(role || '')
-    ? [mainNavItems[0], myTeamNavItem, ...mainNavItems.slice(1)]
-    : mainNavItems
+export function userSpaceNavItems(role?: string, modules: EnabledModules = ALL_MODULES, options: NavOptions = {}): NavItem[] {
+  const team = TEAM_ROLES.includes(role || '') ? [myTeamNavItem] : []
+  // Admins manage externals in Administration; a referent gets the entry here.
+  const externals = options.externalReferent && mayBeExternalReferent(role) ? [myExternalsNavItem] : []
+  const items = [mainNavItems[0], ...team, ...externals, ...mainNavItems.slice(1)]
   return withoutDisabledModules(items, modules)
 }
 

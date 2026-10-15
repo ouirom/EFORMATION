@@ -8,6 +8,7 @@ import { AuditService } from '../services/audit.service';
 import { db, IS_PG } from '../database/db-helpers';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { resolveEntityId } from '../utils/resolvePublicId';
+import { guardExternalCatalog } from '../services/external-catalog.service';
 
 // A lesson revisited within this window is treated as normal in-session navigation,
 // not a deliberate return to the training — avoids inflating the "resume" count with
@@ -15,6 +16,11 @@ import { resolveEntityId } from '../utils/resolvePublicId';
 const RESUME_GAP_MS = 30 * 60 * 1000;
 
 const router = Router();
+
+// External participants: every /lessons/:id... request (read, start, progress,
+// notes, comments...) is limited to the lessons of their reserved catalogue.
+// Does nothing for staff; '/catalog' is no lesson id and is filtered in its query.
+router.use('/:id', authenticate, guardExternalCatalog('lesson', 'params', 'id'));
 
 const validate = (req: any) => {
   const errors = validationResult(req);
@@ -59,7 +65,7 @@ router.get('/catalog', authenticate, async (req: AuthRequest, res, next) => {
  * @route GET /api/v1/lessons?moduleId=X
  * @desc Get lessons for a module
  */
-router.get('/', authenticate, async (req: AuthRequest, res, next) => {
+router.get('/', authenticate, guardExternalCatalog('module', 'query', 'moduleId'), async (req: AuthRequest, res, next) => {
   try {
     const moduleId = req.query.moduleId as string;
     if (!moduleId) {

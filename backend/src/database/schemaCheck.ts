@@ -24,6 +24,16 @@ const REQUIRED_COLUMNS: { table: string; column: string; migration: string }[] =
   { table: 'tenant_settings', column: 'new_device_alerts', migration: '044_login_alerts' },
   { table: 'tenant_settings', column: 'single_session_per_user', migration: '045_single_session' },
   { table: 'tenant_settings', column: 'sidebar_color', migration: '046_tenant_sidebar_color' },
+  { table: 'users', column: 'access_expires_at', migration: '047_external_participants' },
+  { table: 'users', column: 'access_reminder_sent_at', migration: '047_external_participants' },
+  { table: 'users', column: 'invited_at', migration: '047_external_participants' },
+  { table: 'tenant_settings', column: 'external_require_approval', migration: '047_external_participants' },
+  { table: 'external_entities', column: 'contract_reference', migration: '048_external_entities' },
+  { table: 'users', column: 'external_entity_id', migration: '048_external_entities' },
+  { table: 'users', column: 'external_entity_proposal', migration: '048_external_entities' },
+  { table: 'tenant_settings', column: 'external_allow_entity_proposal', migration: '048_external_entities' },
+  { table: 'courses', column: 'visible_to_externals', migration: '049_external_catalogue' },
+  { table: 'external_entities', column: 'referent_user_id', migration: '050_external_referents' },
 ];
 
 /** Returns the migrations that still need to run (empty when the schema is up to date). */

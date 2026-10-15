@@ -28,6 +28,7 @@ import { startScheduledJobs } from './jobs';
 // Import routes
 import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
+import externalRoutes from './routes/external.routes';
 import organizationRoutes from './routes/organization.routes';
 import courseRoutes from './routes/course.routes';
 import enrollmentRoutes from './routes/enrollment.routes';
@@ -173,6 +174,7 @@ class App {
 
     // Protected routes
     apiRouter.use('/users', userRoutes);
+    apiRouter.use('/externals', externalRoutes);
     apiRouter.use('/organizations', organizationRoutes);
     apiRouter.use('/courses', courseRoutes);
     apiRouter.use('/enrollments', enrollmentRoutes);

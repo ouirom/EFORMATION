@@ -145,6 +145,10 @@ describe('self-registration', () => {
       requireApproval: true,
       allowedEmailDomains: [],
       passwordPolicy: { minLength: 8, requireComplexity: true },
+      externalSelfRegistration: true,
+      externalRequireApproval: true,
+      externalAllowedEmailDomains: [],
+      externalAllowEntityProposal: true,
     });
   });
 });

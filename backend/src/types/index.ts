@@ -65,6 +65,8 @@ export interface Course {
   audienceScope?: AudienceScope;
   prerequisites?: Prerequisites;
   isPublished: boolean;
+  /** Reserved catalogue: shown to external participants (migration 049). */
+  visibleToExternals?: boolean;
   createdBy?: number;
   createdAt: Date;
   updatedAt: Date;

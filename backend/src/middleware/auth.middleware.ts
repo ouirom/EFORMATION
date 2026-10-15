@@ -5,6 +5,7 @@ import { DatabaseService } from '../services/database.service';
 import { UnauthorizedError, ForbiddenError } from './error.middleware';
 import { TenantRequest } from './tenant.middleware';
 import { SessionService, sessionRevokedError, sessionReplacedError } from '../services/session.service';
+import { accessExpiredSql, accessExpiredError } from '../utils/accessExpiry';
 
 export interface UserPayload {
   id: number;
@@ -18,6 +19,8 @@ export interface UserPayload {
   subsidiaryId?: number;
   directionId?: number;
   serviceId?: number;
+  /** External participants (role 'externe') only: their partner entity (Entités partenaires). */
+  externalEntityId?: number;
 }
 
 export interface AuthRequest extends TenantRequest {
@@ -91,11 +94,22 @@ const authenticateHandler = async (
       direction_id: number;
       service_id: number;
       is_active: boolean;
+      access_expires_at: Date | null;
+      access_expired: number;
+      external_entity_id: number | null;
     }>(
-      `SELECT id, tenant_id, email, display_name, avatar_url, role, enterprise_id, subsidiary_id, direction_id, service_id, is_active
+      `SELECT id, tenant_id, email, display_name, avatar_url, role, enterprise_id, subsidiary_id, direction_id, service_id, is_active,
+              access_expires_at, ${accessExpiredSql()} AS access_expired, external_entity_id
        FROM users WHERE id = @id AND deleted_at IS NULL AND (tenant_id = @tenantId OR role = 'super_admin')`,
       { id: payload.id, tenantId: payload.tenantId }
     );
+
+    // Time-limited access (external participants): a session opened before the
+    // end date stops working at once, without waiting for the daily job that
+    // marks the account expired and closes its sessions.
+    if (users.length > 0 && Number(users[0].access_expired) === 1) {
+      throw accessExpiredError(users[0].access_expires_at);
+    }
 
     if (users.length === 0 || !users[0].is_active) {
       throw UnauthorizedError('User not found or inactive');
@@ -114,6 +128,7 @@ const authenticateHandler = async (
       subsidiaryId: isSuperAdmin || !user.subsidiary_id ? undefined : user.subsidiary_id,
       directionId: isSuperAdmin ? undefined : user.direction_id,
       serviceId: isSuperAdmin ? undefined : user.service_id,
+      ...(user.role === 'externe' && user.external_entity_id ? { externalEntityId: Number(user.external_entity_id) } : {}),
     };
 
     req.sessionId = payload.sid;

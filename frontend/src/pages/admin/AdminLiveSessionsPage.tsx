@@ -279,7 +279,7 @@ export default function AdminLiveSessionsPage() {
   const { data: users = [] } = useQuery({
     queryKey: ['users'],
     queryFn: async () => {
-      const response = await api.get('/users')
+      const response = await api.get('/users', { params: { includeExternals: 'true' } })
       return response.data.data || []
     },
   })

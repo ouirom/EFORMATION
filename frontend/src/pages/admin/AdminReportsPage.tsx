@@ -30,6 +30,9 @@ import {
   FilterX,
   FileDown,
   CalendarRange,
+  Briefcase,
+  GraduationCap,
+  CalendarClock,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { downloadCsv } from '@/lib/csv'
@@ -46,6 +49,8 @@ import {
   toDayKey,
 } from '@/lib/reportPeriod'
 import { dateLocale } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import { useExternalReferent } from '@/hooks/useExternalReferent'
 
 // Matches backend/src/routes/report.routes.ts's `reportType` enum exactly --
 // this page can only ask for report types the server actually knows how to build.
@@ -58,6 +63,15 @@ const reportTypeValues = [
   { value: 'certificate_issuance', icon: Award },
   { value: 'activity_log', icon: Clock },
   { value: 'organization_overview', icon: Building2 },
+]
+
+// External participants (E6): kept apart from the staff reports above, which
+// count « Collaborateurs » only. Admins see every partner entity; an internal
+// referent (director/manager) only theirs -- the server scopes them.
+const externalReportTypeValues = [
+  { value: 'external_progress', icon: Briefcase },
+  { value: 'external_certificates', icon: GraduationCap },
+  { value: 'external_access_expiring', icon: CalendarClock },
 ]
 
 const formatValues = ['pdf', 'excel', 'csv'] as const
@@ -97,11 +111,17 @@ export default function AdminReportsPage() {
   const { t, i18n } = useTranslation('admin')
   const { t: tCommon } = useTranslation('common')
   const { toast } = useToast()
-  const reportTypes = reportTypeValues.map((rt) => ({
+  const { user } = useAuth()
+  const externalReferent = useExternalReferent()
+  const showExternalReports = user?.role === 'admin' || user?.role === 'super_admin' || externalReferent
+  const describe = (rt: { value: string; icon: typeof Users }) => ({
     ...rt,
     label: t(`reports.types.${rt.value}.label`),
     description: t(`reports.types.${rt.value}.description`),
-  }))
+  })
+  const staffReportTypes = reportTypeValues.map(describe)
+  const externalReportTypes = showExternalReports ? externalReportTypeValues.map(describe) : []
+  const reportTypes = [...staffReportTypes, ...externalReportTypes]
   const [selectedReportType, setSelectedReportType] = useState('')
   const [selectedFormat, setSelectedFormat] = useState<ReportFormat>('pdf')
   const [selectedLanguage, setSelectedLanguage] = useState<ReportLanguage>(
@@ -182,6 +202,40 @@ export default function AdminReportsPage() {
 
   const busy = downloadMutation.isPending || previewMutation.isPending
   const periodInvalid = resolvedPeriod.error !== null
+  const renderCard = (type: (typeof reportTypes)[number]) => (
+    <Card key={type.value} className="hover:border-primary transition-colors">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
+            <type.icon className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-medium">{type.label}</h3>
+            <p className="text-sm text-muted-foreground">{type.description}</p>
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              <CalendarRange className="h-3 w-3 shrink-0" />
+              {t('reports.period.appliesTo', { field: t(`reports.period.fields.${type.value}`) })}
+            </p>
+            <div className="flex gap-2 mt-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || periodInvalid}
+                onClick={() => previewMutation.mutate(currentRequest(type.value))}
+              >
+                <Eye className="h-3.5 w-3.5 mr-1.5" />
+                {t('reports.generateDialog.preview')}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openDialogFor(type.value)}>
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                {t('reports.cardExport')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
 
   return (
     <div className="space-y-6">
@@ -385,42 +439,18 @@ export default function AdminReportsPage() {
             <ReportPeriodPicker idPrefix="page-period" value={period} onChange={setPeriod} range={resolvedPeriod.range} error={resolvedPeriod.error} />
           </CardContent>
         </Card>
+        <h3 className="text-sm font-medium text-muted-foreground mb-2">{t('reports.groups.staff')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {reportTypes.map((type) => (
-            <Card key={type.value} className="hover:border-primary transition-colors">
-              <CardContent className="p-4">
-                <div className="flex items-start gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <type.icon className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-medium">{type.label}</h3>
-                    <p className="text-sm text-muted-foreground">{type.description}</p>
-                    <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                      <CalendarRange className="h-3 w-3 shrink-0" />
-                      {t('reports.period.appliesTo', { field: t(`reports.period.fields.${type.value}`) })}
-                    </p>
-                    <div className="flex gap-2 mt-3">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={busy || periodInvalid}
-                        onClick={() => previewMutation.mutate(currentRequest(type.value))}
-                      >
-                        <Eye className="h-3.5 w-3.5 mr-1.5" />
-                        {t('reports.generateDialog.preview')}
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => openDialogFor(type.value)}>
-                        <Download className="h-3.5 w-3.5 mr-1.5" />
-                        {t('reports.cardExport')}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {staffReportTypes.map((type) => renderCard(type))}
         </div>
+        {externalReportTypes.length > 0 && (
+          <>
+            <h3 className="text-sm font-medium text-muted-foreground mt-6 mb-2" data-report-group="externals">{t('reports.groups.externals')}</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {externalReportTypes.map((type) => renderCard(type))}
+            </div>
+          </>
+        )}
       </div>
 
     </div>

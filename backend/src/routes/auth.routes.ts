@@ -11,7 +11,14 @@ import jwt from 'jsonwebtoken';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { TenantRequest } from '../middleware/tenant.middleware';
 import { BadRequestError, ApiError } from '../middleware/error.middleware';
-import { TenantSettingsService, MIN_PASSWORD_LENGTH } from '../services/tenant-settings.service';
+import {
+  TenantSettingsService,
+  MIN_PASSWORD_LENGTH,
+  isEmailDomainAllowed,
+  isEmailDomainBlocked,
+} from '../services/tenant-settings.service';
+import { ExternalParticipantService } from '../services/external-participant.service';
+import { ExternalEntityService, externalEntityNameSql, normalizeEntityName } from '../services/external-entity.service';
 import { config } from '../config';
 import { effectiveExternalTheme } from '../utils/externalTheme';
 import { SessionService } from '../services/session.service';
@@ -19,6 +26,7 @@ import { AuditService } from '../services/audit.service';
 import { parseUserAgent } from '../utils/clientInfo';
 import { TwoFactorService } from '../services/two-factor.service';
 import bcrypt from 'bcryptjs';
+import { ExternalReferentService, isReferentRole } from '../services/external-referent.service';
 
 const router = Router();
 
@@ -38,6 +46,15 @@ const authLimiter = rateLimit({
 // The 2FA endpoints carry no email to key on: per IP, looser than authLimiter
 // (each challenge already allows only 5 codes and 5 emails).
 const twoFactorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { success: false, error: { message: 'Too many attempts, please try again later.' } },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Public lists read before login (no email to key on): per IP.
+const publicListLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   message: { success: false, error: { message: 'Too many attempts, please try again later.' } },
@@ -103,6 +120,11 @@ router.get('/registration-settings', async (req: TenantRequest, res, next) => {
         requireApproval: settings.requireRegistrationApproval,
         allowedEmailDomains: settings.allowedEmailDomains,
         passwordPolicy: publicPasswordPolicy(settings),
+        // External portal (/external/register): its own rules (Organisation > Intervenants externes).
+        externalSelfRegistration: settings.externalSelfRegistration,
+        externalRequireApproval: settings.externalRequireApproval,
+        externalAllowedEmailDomains: settings.externalAllowedEmailDomains,
+        externalAllowEntityProposal: settings.externalAllowEntityProposal,
       },
     });
   } catch (error) {
@@ -262,9 +284,10 @@ router.post(
 /**
  * @route POST /api/v1/auth/register/external
  * @desc Sign-up from the external participants' portal: always role 'externe',
- * never attached to the org structure, and always reviewed by an admin before
- * the first login, whatever the organization's approval setting -- these are
- * people from outside the company.
+ * never attached to the org structure. Follows the organization's rules for
+ * externals (Administration > Organisation > Intervenants externes): portal
+ * open or not, allowed/blocked email domains, admin approval (default) or
+ * active at once with the default access duration.
  */
 router.post(
   '/register/external',
@@ -273,7 +296,11 @@ router.post(
     body('email').isEmail().normalizeEmail(),
     passwordFloor('password'),
     body('displayName').trim().notEmpty().isLength({ max: 200 }),
-    body('company').trim().notEmpty().isLength({ max: 200 }),
+    // The partner entity: one picked in the list (entityId), or « Mon entité n'est
+    // pas dans la liste » (proposedEntity; `company` is its older name).
+    body('entityId').optional({ nullable: true, checkFalsy: true }).isInt({ min: 1 }).toInt(),
+    body('proposedEntity').optional({ nullable: true, checkFalsy: true }).isString().trim().isLength({ max: 200 }),
+    body('company').optional({ nullable: true, checkFalsy: true }).isString().trim().isLength({ max: 200 }),
     body('jobTitle').optional({ checkFalsy: true }).trim().isLength({ max: 150 }),
     body('phone').optional({ checkFalsy: true }).trim().matches(/^[+0-9 ().-]{6,30}$/),
   ],
@@ -286,12 +313,42 @@ router.post(
       }
 
       const settings = await TenantSettingsService.get(req.tenantId);
-      if (!settings.allowSelfRegistration) {
+      if (!settings.externalSelfRegistration) {
         throw new ApiError('Self-registration is disabled for this organization', 403, 'REGISTRATION_CLOSED');
       }
-      // No allowed-domain check: external participants by definition use
-      // their own company's address, not the organization's.
+      // The staff domain list (allowedEmailDomains) doesn't apply: externals use
+      // their own company's address. Externals have their own lists.
+      if (
+        !isEmailDomainAllowed(req.body.email, settings.externalAllowedEmailDomains) ||
+        isEmailDomainBlocked(req.body.email, settings.externalBlockedEmailDomains)
+      ) {
+        throw new ApiError(
+          "Cette adresse email ne peut pas être utilisée pour demander un accès. Utilisez l'adresse de votre entreprise.",
+          403,
+          'EMAIL_DOMAIN_NOT_ALLOWED'
+        );
+      }
       await AuthService.assertPasswordAllowed(req.tenantId, req.body.password);
+
+      // Partner entity: an active one of the list, or a proposed name the admin
+      // links or creates when approving (a typed name matching an active entity
+      // is simply linked to it).
+      let entity: { id: number; name: string } | null = null;
+      let proposal: string | null = null;
+      if (req.body.entityId) {
+        entity = await ExternalEntityService.findActiveForRegistration(req.tenantId, Number(req.body.entityId));
+        if (!entity) throw BadRequestError('Choose your entity in the list', 'ENTITY_UNKNOWN');
+      } else {
+        const name = normalizeEntityName(req.body.proposedEntity || req.body.company || '');
+        if (!name) throw BadRequestError('Choose your entity in the list', 'ENTITY_REQUIRED');
+        entity = await ExternalEntityService.findActiveByName(req.tenantId, name);
+        if (!entity) {
+          if (!settings.externalAllowEntityProposal) {
+            throw BadRequestError('Choose your entity in the list', 'ENTITY_PROPOSAL_DISABLED');
+          }
+          proposal = name;
+        }
+      }
 
       const result = await AuthService.register({
         tenantId: req.tenantId,
@@ -299,20 +356,89 @@ router.post(
         password: req.body.password,
         displayName: req.body.displayName,
         role: 'externe',
-        externalCompany: req.body.company,
+        externalCompany: entity?.name ?? proposal,
+        externalEntityId: entity?.id ?? null,
+        externalEntityProposal: proposal,
         jobTitle: req.body.jobTitle || null,
         phone: req.body.phone || null,
-        requireApproval: true,
+        requireApproval: settings.externalRequireApproval,
+        // Active at once (approval off): time-limited like an approved request.
+        accessDays: settings.externalDefaultAccessDays,
       });
 
       res.status(201).json({
         success: true,
         data: {
           user: result.user,
-          pending: true,
-          message: "Votre demande d'accès a été envoyée. Un administrateur doit la valider avant votre première connexion.",
+          pending: result.pending,
+          message: result.pending
+            ? "Votre demande d'accès a été envoyée. Elle est en attente de validation par l'organisation (votre interlocuteur ou un administrateur) avant votre première connexion."
+            : 'Votre accès est créé. Vous pouvez vous connecter.',
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * @route GET /api/v1/auth/external/entities
+ * @desc Public: the ACTIVE partner entities of the (header/subdomain-resolved)
+ * organization, ids and names only -- the list of /external/register.
+ */
+router.get('/external/entities', publicListLimiter, async (req: TenantRequest, res, next) => {
+  try {
+    if (!req.tenantId) {
+      throw BadRequestError('Tenant ID is required');
+    }
+    const settings = await TenantSettingsService.get(req.tenantId);
+    // Nothing to list when the portal doesn't accept requests.
+    const data = settings.externalSelfRegistration ? await ExternalEntityService.publicList(req.tenantId) : [];
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route GET /api/v1/auth/external/invitation?token=
+ * @desc Public: who an invitation link (Administration > Intervenants externes)
+ * is for, and the password rules of that organization -- read by /external/activate.
+ */
+router.get('/external/invitation', async (req, res, next) => {
+  try {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    const user = await ExternalParticipantService.readInvitation(token);
+    const settings = await TenantSettingsService.get(Number(user.tenant_id));
+    res.json({
+      success: true,
+      data: {
+        displayName: user.display_name,
+        email: user.email,
+        company: user.external_company,
+        passwordPolicy: publicPasswordPolicy(settings),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route POST /api/v1/auth/external/activate { token, password }
+ * @desc Accepts an invitation: sets the password (organization policy) and
+ * activates the account. Single use. The person then signs in on the external portal.
+ */
+router.post(
+  '/external/activate',
+  authLimiter,
+  [body('token').isString().notEmpty(), passwordFloor('password')],
+  async (req: any, res: any, next: any) => {
+    try {
+      validate(req);
+      const result = await ExternalParticipantService.acceptInvitation(req.body.token, req.body.password);
+      res.json({ success: true, data: { email: result.email } });
     } catch (error) {
       next(error);
     }
@@ -687,13 +813,17 @@ router.get('/me', authenticate, async (req: AuthRequest, res, next) => {
   try {
     // Profile details the auth middleware doesn't load on every request.
     const [profile] = await DatabaseService.query<{ external_company: string | null; job_title: string | null }>(
-      'SELECT external_company, job_title FROM users WHERE id = @id',
+      `SELECT ${externalEntityNameSql('u')} AS external_company, u.job_title FROM users u WHERE u.id = @id`,
       { id: req.user!.id }
     );
+    // Internal referents of partner entities get « Intervenants externes » in their own space.
+    const isExternalReferent =
+      isReferentRole(req.user!.role) && (await ExternalReferentService.isReferent(req.user!.id, req.user!.tenantId));
     res.json({
       success: true,
       data: {
         ...req.user,
+        isExternalReferent,
         externalCompany: profile?.external_company ?? null,
         jobTitle: profile?.job_title && profile.job_title !== 'Défaut' ? profile.job_title : null,
       },

@@ -39,7 +39,8 @@ export type RevokeReason =
   | 'password_reset'
   | 'reuse_detected'
   | 'not_me'
-  | 'replaced_by_new_login';
+  | 'replaced_by_new_login'
+  | 'access_expired';
 
 export interface SessionContext {
   ip?: string | null;

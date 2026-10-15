@@ -186,7 +186,9 @@
       "active": "Actif",
       "suspended": "Suspendu",
       "deactivated": "Désactivé",
-      "inactive": "Inactif"
+      "inactive": "Inactif",
+      "invited": "Invité",
+      "expired": "Expiré"
     },
     "inactivityPolicy": {
       "title": "Suspension automatique pour inactivité",
@@ -255,7 +257,9 @@
     "filters": {
       "searchPlaceholder": "Rechercher par nom ou email...",
       "allRoles": "Tous les rôles",
-      "allStatuses": "Tous les statuts"
+      "allStatuses": "Tous les statuts",
+      "includeExternals": "Inclure les intervenants externes",
+      "includeExternalsHint": "Les intervenants externes se gèrent dans Administration > Intervenants externes ; cochez pour les afficher aussi ici."
     },
     "table": {
       "user": "Utilisateur",
@@ -441,6 +445,12 @@
       "cancel": "Annuler",
       "saving": "Enregistrement...",
       "save": "Enregistrer"
+    },
+    "externals": {
+      "switch": "Visible par les intervenants externes",
+      "hint": "Désactivé (par défaut) : la formation n'apparaît pas aux intervenants externes, sauf à ceux qui y sont déjà inscrits ou à qui elle est attribuée (directement ou via leur entité partenaire).",
+      "badge": "Externes",
+      "badgeHint": "Visible par les intervenants externes"
     }
   },
   "courseEdit": {
@@ -654,7 +664,8 @@
         "service": "Service",
         "role": "Rôle",
         "team": "Équipe",
-        "subsidiary": "Filiale"
+        "subsidiary": "Filiale",
+        "external_entity": "Entité partenaire"
       },
       "mandatory": "Obligatoire",
       "idFallback": "ID: {{id}}"
@@ -683,7 +694,8 @@
         "direction": "Direction",
         "service": "Service",
         "team": "Équipe",
-        "subsidiary": "Filiale"
+        "subsidiary": "Filiale",
+        "external_entity": "Entité partenaire (intervenants externes)"
       },
       "searchUsers": "Rechercher des utilisateurs",
       "searchPlaceholder": "Rechercher par nom ou email...",
@@ -695,7 +707,8 @@
       "dueDate": "Date limite (optionnel)",
       "cancel": "Annuler",
       "assigning": "Attribution...",
-      "assignButton": "Attribuer"
+      "assignButton": "Attribuer",
+      "externalEntityHint": "Tous les intervenants externes actifs de l'entité, y compris ceux qui la rejoindront plus tard. La formation leur devient accessible même si elle n'est pas « Visible par les intervenants externes ». En cas de retard, les administrateurs sont alertés (les externes n'ont pas de responsable dans l'organisation)."
     },
     "categoryDialog": {
       "title": "Nouvelle catégorie",
@@ -1169,6 +1182,18 @@
       "organization_overview": {
         "label": "Vue d'ensemble de l'organisation",
         "description": "Statistiques par entreprise/direction/service"
+      },
+      "external_progress": {
+        "label": "Progression des intervenants externes par entité",
+        "description": "Par entité partenaire : intervenants actifs et expirés, inscriptions, formations terminées, progression moyenne, dernière activité"
+      },
+      "external_certificates": {
+        "label": "Certificats des intervenants externes",
+        "description": "Intervenant, entité partenaire, formation, date de délivrance et d'expiration"
+      },
+      "external_access_expiring": {
+        "label": "Accès arrivant à échéance",
+        "description": "Intervenant, entité, fin d'accès, jours restants et référent ; sans période : les accès actifs à venir"
       }
     },
     "toasts": {
@@ -1204,7 +1229,7 @@
       "download": "Télécharger"
     },
     "stats": {
-      "users": "Utilisateurs",
+      "users": "Collaborateurs",
       "courses": "Cours",
       "enrollments": "Inscriptions",
       "completion": "Complétion",
@@ -1273,8 +1298,15 @@
         "badge_awards": "date d'attribution",
         "certificate_issuance": "date de délivrance",
         "activity_log": "date de l'action",
-        "organization_overview": "date d'inscription"
+        "organization_overview": "date d'inscription",
+        "external_progress": "date d'inscription (effectifs : état actuel)",
+        "external_certificates": "date de délivrance",
+        "external_access_expiring": "date de fin d'accès (toute la période : accès actifs à venir)"
       }
+    },
+    "groups": {
+      "staff": "Collaborateurs",
+      "externals": "Intervenants externes"
     }
   },
   "organization": {
@@ -1347,7 +1379,7 @@
         "previewNavActive": "Tableau de bord",
         "previewNavItem1": "Mes formations",
         "previewNavItem2": "Certificats",
-        "previewBadge": "Intervenant externe · Société",
+        "previewBadge": "Intervenant externe · Entité partenaire",
         "previewButton": "Continuer"
       }
     },
@@ -1489,6 +1521,26 @@
           "privacyContactEmail": "Adresse à laquelle les utilisateurs exercent leurs droits (accès, rectification, effacement).",
           "legalNotice": "Affichées sur la page publique « Mentions légales »."
         }
+      },
+      "externals": {
+        "externalSelfRegistration": "Demandes d'accès en libre-service",
+        "externalRequireApproval": "Validation par un administrateur",
+        "externalAllowedEmailDomains": "Domaines email autorisés",
+        "externalBlockedEmailDomains": "Domaines email refusés",
+        "externalDefaultAccessDays": "Durée d'accès par défaut (jours)",
+        "externalExpiryReminderDays": "Rappel avant la fin d'accès (jours)",
+        "unlimited": "Illimitée",
+        "noBlockedDomain": "Aucun",
+        "hints": {
+          "externalSelfRegistration": "Les intervenants externes peuvent demander un accès depuis /external/register. Indépendant de l'inscription des collaborateurs.",
+          "externalRequireApproval": "Activé : chaque demande attend la validation d'un administrateur (Administration > Intervenants externes). Désactivé : le compte est actif tout de suite, avec la durée d'accès par défaut.",
+          "externalAllowedEmailDomains": "Seules ces adresses peuvent demander un accès (ex. cabinet-partenaire.com). Vide = toutes, sauf les domaines refusés.",
+          "externalBlockedEmailDomains": "Adresses refusées pour les demandes d’accès (ex. gmail.com, yahoo.fr pour exiger une adresse professionnelle).",
+          "externalDefaultAccessDays": "Fin d'accès donnée à la validation ou à l'invitation (modifiable pour chaque intervenant). 0 = sans limite.",
+          "externalExpiryReminderDays": "Email envoyé à l'intervenant, et récapitulatif quotidien aux administrateurs, ce nombre de jours avant la fin d'accès. 0 = aucun rappel.",
+          "externalAllowEntityProposal": "Activé : le formulaire de demande d'accès propose « Mon entité n'est pas dans la liste » ; l'administrateur crée ou rattache l'entité en validant la demande. Désactivé : le demandeur doit choisir une entité partenaire active de la liste."
+        },
+        "externalAllowEntityProposal": "Proposer une entité absente de la liste"
       }
     },
     "security": {
@@ -1565,7 +1617,9 @@
         "gamification": "Gamification",
         "personalData": "Données personnelles",
         "legal": "Informations légales",
-        "signInProtection": "Protection de la connexion"
+        "signInProtection": "Protection de la connexion",
+        "externalRegistration": "Demandes d'accès",
+        "externalAccess": "Durée d'accès"
       },
       "defaultValue": "Par défaut : {{value}}",
       "reset": "Rétablir",
@@ -1574,7 +1628,8 @@
       "unsaved": "Modifications non enregistrées",
       "cancel": "Annuler",
       "save": "Enregistrer",
-      "invalidFields": "Valeur invalide : {{fields}}"
+      "invalidFields": "Valeur invalide : {{fields}}",
+      "externals": "Intervenants externes"
     },
     "structure": {
       "intro": "Entreprise → filiale → direction → service. La filiale est facultative : une direction peut dépendre d'une filiale ou directement de l'entreprise.",
@@ -2005,6 +2060,310 @@
       "closedSessions_other": "{{count}} sessions fermées",
       "withTwoFactor": "avec code",
       "by": "par {{name}}"
+    }
+  },
+  "externals": {
+    "title": "Intervenants externes",
+    "subtitle": "Demandes d'accès, invitations et durée d'accès des intervenants extérieurs à l'organisation.",
+    "tabs": {
+      "pending": "Demandes en attente",
+      "invited": "Invitations",
+      "active": "Actifs",
+      "inactive": "Expirés / désactivés",
+      "entities": "Entités partenaires"
+    },
+    "filters": {
+      "search": "Rechercher par nom ou email...",
+      "company": "Filtrer par entreprise",
+      "entity": "Filtrer par entité partenaire",
+      "allEntities": "Toutes les entités partenaires",
+      "noEntity": "Sans entité partenaire"
+    },
+    "bulk": {
+      "selected_one": "{{count}} demande sélectionnée",
+      "selected_other": "{{count}} demandes sélectionnées",
+      "approve": "Valider la sélection",
+      "reject": "Refuser la sélection",
+      "selectAll": "Tout sélectionner"
+    },
+    "columns": {
+      "person": "Intervenant",
+      "company": "Entreprise",
+      "jobTitle": "Fonction",
+      "requestedAt": "Demandé le",
+      "invitedAt": "Invité le",
+      "lastLogin": "Dernière connexion",
+      "progress": "Progression (cours)",
+      "accessEnd": "Fin d'accès",
+      "status": "Statut",
+      "actions": "Actions",
+      "entity": "Entité partenaire"
+    },
+    "empty": {
+      "pending": "Aucune demande d'accès en attente.",
+      "invited": "Aucune invitation en cours.",
+      "active": "Aucun intervenant externe actif.",
+      "inactive": "Aucun accès expiré ou désactivé."
+    },
+    "actions": {
+      "menu": "Actions",
+      "details": "Voir le détail",
+      "edit": "Modifier",
+      "approve": "Valider",
+      "reject": "Refuser",
+      "resendInvitation": "Renvoyer l'invitation",
+      "cancelInvitation": "Annuler l'invitation",
+      "extend": "Prolonger",
+      "forceLogout": "Forcer la déconnexion",
+      "resetPassword": "Envoyer un lien de réinitialisation",
+      "deactivate": "Désactiver",
+      "reactivate": "Réactiver"
+    },
+    "noLimit": "Sans limite",
+    "endsSoon": "bientôt",
+    "never": "Jamais",
+    "cancel": "Annuler",
+    "statuses": {
+      "pending": "En attente",
+      "invited": "Invité",
+      "active": "Actif",
+      "expired": "Expiré",
+      "deactivated": "Désactivé",
+      "suspended": "Suspendu"
+    },
+    "toasts": {
+      "error": "L'action n'a pas pu être effectuée.",
+      "approved_one": "{{count}} demande validée.",
+      "approved_other": "{{count}} demandes validées.",
+      "skipped_one": "{{count}} ignorée (déjà traitée).",
+      "skipped_other": "{{count}} ignorées (déjà traitées).",
+      "rejected_one": "{{count}} demande refusée.",
+      "rejected_other": "{{count}} demandes refusées.",
+      "invited": "Invitation envoyée à {{email}}.",
+      "updated": "Intervenant mis à jour.",
+      "extended": "Accès prolongé.",
+      "reactivated": "Accès réactivé.",
+      "deactivate": "Accès désactivé.",
+      "forceLogout": "Toutes les sessions ont été fermées.",
+      "resetPassword": "Lien de réinitialisation envoyé.",
+      "cancelInvitation": "Invitation annulée.",
+      "resendInvitation": "Nouvelle invitation envoyée.",
+      "needsEntity_one": "{{count}} demande sans entité partenaire n'a pas été validée.",
+      "needsEntity_other": "{{count}} demandes sans entité partenaire n'ont pas été validées."
+    },
+    "confirm": {
+      "deactivate": {
+        "title": "Désactiver l'accès ?",
+        "description": "{{name}} ({{email}}) ne pourra plus se connecter et ses sessions ouvertes sont fermées. Vous pourrez le réactiver depuis l'onglet « Expirés / désactivés ».",
+        "confirm": "Désactiver"
+      },
+      "forceLogout": {
+        "title": "Forcer la déconnexion ?",
+        "description": "{{name}} sera déconnecté de tous ses appareils. Son accès reste actif.",
+        "confirm": "Déconnecter"
+      },
+      "resetPassword": {
+        "title": "Envoyer un lien de réinitialisation ?",
+        "description": "{{email}} recevra un email pour choisir un nouveau mot de passe (lien valable 1 heure).",
+        "confirm": "Envoyer"
+      },
+      "cancelInvitation": {
+        "title": "Annuler l'invitation ?",
+        "description": "Le lien envoyé à {{email}} ne fonctionnera plus et le compte invité est supprimé.",
+        "confirm": "Annuler l'invitation"
+      },
+      "resendInvitation": {
+        "title": "Renvoyer l'invitation ?",
+        "description": "Un nouveau lien (valable 7 jours) est envoyé à {{email}} ; le précédent ne fonctionne plus.",
+        "confirm": "Renvoyer"
+      }
+    },
+    "approve": {
+      "title_one": "Valider la demande",
+      "title_other": "Valider {{count}} demandes",
+      "description": "Le compte devient actif jusqu'à la fin d'accès choisie et l'intervenant est prévenu par email.",
+      "confirm": "Valider",
+      "entityTitle": "Entité partenaire",
+      "createProposed_one": "Créer l'entité proposée : {{names}}",
+      "createProposed_other": "Créer les entités proposées : {{names}}",
+      "createProposedHint": "Une entité du même nom déjà existante est réutilisée (pas de doublon).",
+      "linkExisting": "Rattacher à une entité partenaire existante",
+      "withoutEntity_one": "{{count}} demande n'a ni entité ni proposition : elle ne sera validée qu'en la rattachant à une entité existante.",
+      "withoutEntity_other": "{{count}} demandes n'ont ni entité ni proposition : elles ne seront validées qu'en les rattachant à une entité existante."
+    },
+    "reject": {
+      "title_one": "Refuser la demande",
+      "title_other": "Refuser {{count}} demandes",
+      "description": "Le motif est envoyé par email au demandeur. La demande est supprimée ; la personne pourra en refaire une plus tard.",
+      "reason": "Motif du refus",
+      "confirm": "Refuser"
+    },
+    "fields": {
+      "firstName": "Prénom",
+      "lastName": "Nom",
+      "displayName": "Nom complet",
+      "email": "Email",
+      "company": "Entreprise",
+      "jobTitle": "Fonction",
+      "phone": "Téléphone",
+      "accessEnd": "Fin d'accès",
+      "accessEndDefault_one": "Par défaut : {{count}} jour à partir d'aujourd'hui.",
+      "accessEndDefault_other": "Par défaut : {{count}} jours à partir d'aujourd'hui.",
+      "accessEndUnlimited": "Vide = sans limite (réglage de votre organisation).",
+      "entity": "Entité partenaire",
+      "chooseEntity": "Choisir une entité partenaire…"
+    },
+    "invite": {
+      "button": "Inviter un intervenant",
+      "title": "Inviter un intervenant externe",
+      "description": "Il reçoit un email avec un lien personnel (valable 7 jours, à usage unique) pour choisir son mot de passe, puis se connecte depuis l'espace intervenants externes.",
+      "hint": "Laissez la fin d'accès vide pour appliquer la durée par défaut de votre organisation.",
+      "send": "Envoyer l'invitation",
+      "noEntity": "Aucune entité partenaire active : créez-en une dans l'onglet « Entités partenaires »."
+    },
+    "edit": {
+      "title": "Modifier l'intervenant",
+      "endHint": "Fin d'accès vide = sans limite.",
+      "pastWarning": "Date passée : l'accès sera coupé immédiatement, sessions ouvertes comprises.",
+      "save": "Enregistrer"
+    },
+    "extend": {
+      "title": "Prolonger l'accès de {{name}}",
+      "description": "Choisissez la nouvelle fin d’accès.",
+      "confirm": "Prolonger",
+      "current": "Fin d'accès actuelle : {{date}}.",
+      "currentNone": "Aucune fin d'accès actuellement.",
+      "plusDays_one": "+{{count}} jour",
+      "plusDays_other": "+{{count}} jours",
+      "untilDate": "Jusqu'au"
+    },
+    "reactivate": {
+      "title": "Réactiver l'accès de {{name}}",
+      "description": "Le compte redevient actif jusqu'à la nouvelle fin d'accès et l'intervenant est prévenu par email.",
+      "confirm": "Réactiver"
+    },
+    "details": {
+      "title": "Intervenant externe",
+      "courses": "Cours suivis",
+      "noCourses": "Aucun cours pour le moment.",
+      "completed": "Terminé"
+    },
+    "entities": {
+      "none": "Sans entité",
+      "proposed": "Proposée : {{name}}",
+      "proposalHint": "Entité saisie par le demandeur, absente de la liste : à créer ou à rattacher lors de la validation.",
+      "search": "Rechercher une entité partenaire (nom, type, contact)...",
+      "statusFilter": "Statut de l'entité",
+      "new": "Nouvelle entité partenaire",
+      "empty": "Aucune entité partenaire.",
+      "noExternals": "Aucun intervenant",
+      "showExternals": "Voir ses intervenants",
+      "statuses": {
+        "all": "Toutes",
+        "active": "Active",
+        "inactive": "Désactivée"
+      },
+      "columns": {
+        "name": "Entité partenaire",
+        "contact": "Contact",
+        "contract": "Réf. contrat",
+        "externals": "Intervenants",
+        "status": "Statut",
+        "referent": "Référent interne"
+      },
+      "counts": {
+        "active_one": "{{count}} actif",
+        "active_other": "{{count}} actifs",
+        "pending_one": "{{count}} en attente",
+        "pending_other": "{{count}} en attente",
+        "invited_one": "{{count}} invité",
+        "invited_other": "{{count}} invités",
+        "expired_one": "{{count}} expiré",
+        "expired_other": "{{count}} expirés"
+      },
+      "actions": {
+        "details": "Détails",
+        "edit": "Modifier",
+        "deactivate": "Désactiver l'entité",
+        "reactivate": "Réactiver"
+      },
+      "toasts": {
+        "created": "Entité partenaire créée.",
+        "updated": "Entité partenaire mise à jour.",
+        "deactivated_one": "Entité désactivée : {{count}} intervenant désactivé.",
+        "deactivated_other": "Entité désactivée : {{count}} intervenants désactivés.",
+        "reactivated": "Entité réactivée. Ses intervenants restent désactivés : réactivez-les un par un."
+      },
+      "confirm": {
+        "deactivate": {
+          "title": "Désactiver « {{name}} » ?",
+          "description_one": "{{count}} intervenant de cette entité (actif, invité ou en attente) sera désactivé et ses sessions fermées immédiatement. Réactiver l'entité plus tard ne réactivera pas les personnes : elles devront être réactivées une par une.",
+          "description_other": "{{count}} intervenants de cette entité (actifs, invités ou en attente) seront désactivés et leurs sessions fermées immédiatement. Réactiver l'entité plus tard ne réactivera pas les personnes : elles devront être réactivées une par une.",
+          "confirm": "Désactiver l'entité"
+        },
+        "reactivate": {
+          "title": "Réactiver « {{name}} » ?",
+          "description": "L'entité réapparaît dans la liste des demandes d'accès et peut de nouveau recevoir des invitations et des attributions. Ses intervenants désactivés ne sont PAS réactivés automatiquement : réactivez-les un par un depuis l'onglet « Expirés / désactivés ».",
+          "confirm": "Réactiver l'entité"
+        }
+      },
+      "fields": {
+        "name": "Nom",
+        "type": "Type (cabinet, prestataire...)",
+        "contactName": "Nom du contact",
+        "contactEmail": "Email du contact",
+        "contactPhone": "Téléphone du contact",
+        "contractReference": "Référence du contrat",
+        "notes": "Notes"
+      },
+      "dialog": {
+        "createTitle": "Nouvelle entité partenaire",
+        "editTitle": "Modifier l'entité partenaire",
+        "description": "Le nom est visible des demandeurs dans le formulaire de demande d'accès (tant que l'entité est active) ; les contacts et notes restent internes.",
+        "save": "Enregistrer"
+      },
+      "details": {
+        "title": "Entité partenaire",
+        "externals_one": "{{count}} intervenant",
+        "externals_other": "{{count}} intervenants",
+        "certificates": "Certificats",
+        "certificatesTitle": "Certificats obtenus",
+        "noCertificates": "Aucun certificat pour le moment."
+      }
+    },
+    "referentMode": {
+      "subtitle": "Les intervenants externes des entités partenaires dont vous êtes le référent interne.",
+      "banner": "Vous êtes référent interne : vous voyez uniquement vos entités partenaires et leurs intervenants. Vous pouvez valider ou refuser leurs demandes, les inviter, prolonger leur accès jusqu'au {{date}} au plus tard, les désactiver ou les réactiver. La gestion des entités et les demandes proposant une nouvelle entité restent aux administrateurs.",
+      "capHint": "En tant que référent, fin d'accès au plus tard le {{date}} (durée par défaut de l'organisation). Au-delà, demandez à un administrateur.",
+      "beyondCap": "au-delà de votre limite"
+    },
+    "referent": {
+      "label": "Référent interne",
+      "hint": "Le référent (administrateur, directeur, manager ou superviseur) gère les intervenants de cette entité depuis son espace et reçoit leurs notifications ; sans référent, ce sont les administrateurs.",
+      "choose": "Choisir un référent…",
+      "change": "Changer",
+      "remove": "Retirer le référent",
+      "searchPlaceholder": "Rechercher par nom ou email",
+      "noCandidate": "Aucun collaborateur ne correspond.",
+      "none": "Aucun (administrateurs)",
+      "roles": {
+        "admin": "Administrateur",
+        "director": "Directeur",
+        "manager": "Manager",
+        "supervisor": "Superviseur"
+      }
+    },
+    "stats": {
+      "ariaLabel": "Chiffres des intervenants externes",
+      "pending": "Demandes en attente",
+      "invited": "Invitations",
+      "active": "Actifs",
+      "inactive": "Expirés / désactivés",
+      "entities": "Entités partenaires actives",
+      "completionsThisMonth": "Formations terminées ce mois-ci",
+      "certificatesThisMonth": "Certificats ce mois-ci",
+      "endingSoon_one": "{{count}} accès arrive à échéance",
+      "endingSoon_other": "{{count}} accès arrivent à échéance"
     }
   }
 }

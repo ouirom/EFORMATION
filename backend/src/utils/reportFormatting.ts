@@ -26,6 +26,9 @@ const TITLES: Record<string, Bilingual> = {
   certificate_issuance: { fr: 'Certifications', en: 'Certifications' },
   activity_log: { fr: "Journal d'activité", en: 'Activity log' },
   organization_overview: { fr: "Vue d'ensemble de l'organisation", en: 'Organization overview' },
+  external_progress: { fr: 'Progression des intervenants externes par entité', en: 'External participants progress by entity' },
+  external_certificates: { fr: 'Certificats des intervenants externes', en: 'External participants certificates' },
+  external_access_expiring: { fr: 'Accès arrivant à échéance', en: 'Accesses ending' },
 };
 
 const COLUMNS: Record<string, Bilingual & { kind?: ColumnKind }> = {
@@ -79,6 +82,14 @@ const COLUMNS: Record<string, Bilingual & { kind?: ColumnKind }> = {
   expires_at: { fr: 'Expire le', en: 'Expires on', kind: 'date' },
   revoked_at: { fr: 'Révoqué le', en: 'Revoked on', kind: 'date' },
   last_enrolled_at: { fr: 'Dernière inscription', en: 'Last enrollment', kind: 'datetime' },
+  // External participants' reports.
+  entity_name: { fr: 'Entité partenaire', en: 'Partner entity' },
+  referent_name: { fr: 'Référent interne', en: 'Internal referent' },
+  active_externals: { fr: 'Externes actifs', en: 'Active externals', kind: 'number' },
+  expired_externals: { fr: 'Externes expirés / désactivés', en: 'Expired / deactivated externals', kind: 'number' },
+  access_status: { fr: 'Statut', en: 'Status' },
+  access_expires_at: { fr: "Fin d'accès", en: 'Access ends', kind: 'date' },
+  days_left: { fr: 'Jours restants', en: 'Days left', kind: 'number' },
 };
 
 // Coded values shown to humans (role and badge type columns).
@@ -92,6 +103,13 @@ const VALUES: Record<string, Record<string, Bilingual>> = {
     agent: { fr: 'Agent', en: 'Agent' },
     externe: { fr: 'Externe', en: 'External' },
     stagiaire: { fr: 'Stagiaire', en: 'Intern' },
+  },
+  access_status: {
+    active: { fr: 'Actif', en: 'Active' },
+    invited: { fr: 'Invité', en: 'Invited' },
+    expired: { fr: 'Expiré', en: 'Expired' },
+    deactivated: { fr: 'Désactivé', en: 'Deactivated' },
+    suspended: { fr: 'Suspendu', en: 'Suspended' },
   },
   badge_type: {
     trophy: { fr: 'Trophée', en: 'Trophy' },

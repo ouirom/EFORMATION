@@ -13,6 +13,8 @@ import { SessionService, AuthMethod, SessionContext } from './session.service';
 import { TwoFactorService, TwoFactorChallenge, twoFactorApplies } from './two-factor.service';
 import { LoginAlertService, alertInBackground } from './login-alert.service';
 import { emitSessionsRevoked } from '../socket/sessionEvents';
+import { accessExpiredSql, accessExpiredError, isAccessExpired } from '../utils/accessExpiry';
+import { ExternalReferentService, externalsPageUrl } from './external-referent.service';
 import { 
   ApiError,
   BadRequestError, 
@@ -83,14 +85,20 @@ interface LoginUserRow {
   db_now: Date;
   external_company: string | null;
   two_factor_enabled: boolean;
+  access_expires_at: Date | null;
+  /** 1 when access_expires_at is past (see accessExpiredSql). */
+  access_expired: number;
 }
 
 // db_now comes from the same clock as the stored timestamps, so the lock and
 // password-age arithmetic never depends on the app server's time zone.
 const LOGIN_USER_COLUMNS = `id, tenant_id, email, password_hash, display_name, avatar_url, role,
               enterprise_id, direction_id, service_id, is_active, status, token_version,
-              failed_login_attempts, locked_until, external_company, two_factor_enabled,
-              COALESCE(password_changed_at, created_at) AS password_set_at, ${db.now()} AS db_now`;
+              failed_login_attempts, locked_until,
+              COALESCE((SELECT xen.name FROM external_entities xen WHERE xen.id = users.external_entity_id), external_company) AS external_company,
+              two_factor_enabled,
+              COALESCE(password_changed_at, created_at) AS password_set_at, ${db.now()} AS db_now,
+              access_expires_at, ${accessExpiredSql()} AS access_expired`;
 
 type LoginSuccess = { user: Partial<User>; tokens: TokenPair };
 
@@ -107,8 +115,17 @@ interface RegisterDTO {
   serviceId?: number | null;
   /** false: the organization activates self-registered accounts right away. */
   requireApproval?: boolean;
-  /** External participants only: the company they come from. */
+  /** External participants only: the company they come from (deprecated, = the entity's name). */
   externalCompany?: string | null;
+  /** External participants only: the partner entity picked in the registration list. */
+  externalEntityId?: number | null;
+  /** External participants only: « Mon entité n'est pas dans la liste » -- the name they typed. */
+  externalEntityProposal?: string | null;
+  /**
+   * Active right away (no approval) with a time-limited access: end date
+   * this many days from now. 0/undefined = no limit.
+   */
+  accessDays?: number;
   jobTitle?: string | null;
   phone?: string | null;
 }
@@ -174,24 +191,24 @@ export class AuthService {
           ? `INSERT INTO users (
               tenant_id, email, username, password_hash, display_name, role,
               enterprise_id, subsidiary_id, direction_id, service_id, is_active, status, password_changed_at,
-              external_company, job_title, phone
+              external_company, external_entity_id, external_entity_proposal, job_title, phone
             )
             VALUES (
               @tenantId, @email, @username, @passwordHash, @displayName, @role,
               @enterpriseId, @subsidiaryId, @directionId, @serviceId, @isActive, @status, ${db.now()},
-              @externalCompany, COALESCE(@jobTitle, 'Défaut'), @phone
+              @externalCompany, @externalEntityId, @externalEntityProposal, COALESCE(@jobTitle, 'Défaut'), @phone
             )
             RETURNING id`
           : `INSERT INTO users (
               tenant_id, email, username, password_hash, display_name, role,
               enterprise_id, subsidiary_id, direction_id, service_id, is_active, status, password_changed_at,
-              external_company, job_title, phone
+              external_company, external_entity_id, external_entity_proposal, job_title, phone
             )
             OUTPUT INSERTED.id
             VALUES (
               @tenantId, @email, @username, @passwordHash, @displayName, @role,
               @enterpriseId, @subsidiaryId, @directionId, @serviceId, @isActive, @status, ${db.now()},
-              @externalCompany, COALESCE(@jobTitle, 'Défaut'), @phone
+              @externalCompany, @externalEntityId, @externalEntityProposal, COALESCE(@jobTitle, 'Défaut'), @phone
             )`,
         {
           tenantId: data.tenantId,
@@ -207,6 +224,8 @@ export class AuthService {
           isActive: !pending,
           status: pending ? 'pending' : 'active',
           externalCompany: data.externalCompany || null,
+          externalEntityId: data.externalEntityId || null,
+          externalEntityProposal: data.externalEntityProposal || null,
           jobTitle: data.jobTitle || null,
           phone: data.phone || null,
         }
@@ -229,6 +248,14 @@ export class AuthService {
       { tenantId: data.tenantId, userId }
     );
 
+    if (!pending && data.accessDays && data.accessDays > 0) {
+      // Days come from validated settings (an integer), inlined like the lockout minutes.
+      await DatabaseService.execute(
+        `UPDATE users SET access_expires_at = ${db.dateAdd('day', String(Math.trunc(data.accessDays)), db.now())} WHERE id = @userId`,
+        { userId }
+      );
+    }
+
     // Log audit
     await AuditService.log(data.tenantId, userId, 'USER_REGISTERED', 'users', userId, {
       status: pending ? 'pending' : 'active',
@@ -243,6 +270,7 @@ export class AuthService {
 
     // Confirm receipt to the applicant themselves -- separate from the
     // approver notification above, which they never see.
+    const isExternal = data.role === 'externe';
     NotificationService.send({
       tenantId: data.tenantId,
       userId,
@@ -250,9 +278,11 @@ export class AuthService {
       subject: 'Votre compte E-Formation a été créé',
       essential: true,
       body: pending
-        ? `Bonjour ${data.displayName},\n\nVotre demande de compte E-Formation a bien été reçue. Il est en attente d'activation par votre responsable ; vous recevrez un email dès qu'il sera activé.`
+        ? isExternal
+          ? `Bonjour ${data.displayName},\n\nVotre demande d'accès à l'espace intervenants externes a bien été reçue. Elle est en attente de validation par l'organisation (votre interlocuteur ou un administrateur) ; vous recevrez un email dès qu'elle sera validée.`
+          : `Bonjour ${data.displayName},\n\nVotre demande de compte E-Formation a bien été reçue. Il est en attente d'activation par votre responsable ; vous recevrez un email dès qu'il sera activé.`
         : `Bonjour ${data.displayName},\n\nVotre compte E-Formation est créé et actif : vous pouvez vous connecter dès maintenant.`,
-      actionUrl: `${config.frontendUrl}/login`,
+      actionUrl: `${config.frontendUrl}${isExternal ? '/external/login' : '/login'}`,
     }).catch((error) => {
       logger.error('Failed to send registration confirmation email', { error, userId });
     });
@@ -275,9 +305,15 @@ export class AuthService {
    * director in the chosen direction, and finally to any admin in the tenant.
    */
   private static async notifyApproversOfPendingRegistration(data: RegisterDTO): Promise<void> {
-    let approvers: { id: number }[] = [];
+    let approvers: { id: number; role?: string }[] = [];
 
-    if (data.serviceId) {
+    // External participants: the referent of the entity they picked, else the
+    // admins (no entity -- a proposed new one -- no referent, or a referent who left).
+    if (data.role === 'externe') {
+      approvers = (await ExternalReferentService.recipientsForEntity(data.tenantId, data.externalEntityId || null)).recipients;
+    }
+
+    if (approvers.length === 0 && data.serviceId) {
       approvers = await DatabaseService.query<{ id: number }>(
         `SELECT id FROM users WHERE tenant_id = @tenantId AND is_active = ${db.bool(true)} AND deleted_at IS NULL
          AND service_id = @serviceId AND role IN ('supervisor', 'manager')`,
@@ -307,9 +343,12 @@ export class AuthService {
           subject: 'Nouvelle inscription en attente d\'activation',
           essential: true,
           body: data.role === 'externe'
-            ? `${data.displayName} (${data.email}), intervenant externe${data.externalCompany ? ` de ${data.externalCompany}` : ''}, a demandé un accès et attend une activation.`
+            ? `${data.displayName} (${data.email}), intervenant externe${data.externalCompany ? ` de ${data.externalCompany}` : ''}, a demandé un accès et attend une activation.${data.externalEntityProposal ? ` Son entité n'est pas encore dans la liste des entités partenaires : à créer ou à rattacher lors de la validation.` : ''}`
             : `${data.displayName} (${data.email}) vient de créer un compte et attend une activation.`,
-          actionUrl: `${config.frontendUrl}/admin/users?status=pending`,
+          // External requests are handled in Administration > Intervenants externes.
+          actionUrl: data.role === 'externe'
+            ? externalsPageUrl(approver.role ?? 'admin', 'pending')
+            : `${config.frontendUrl}/admin/users?status=pending`,
         }).catch(() => {});
       }
     }
@@ -346,13 +385,16 @@ export class AuthService {
 
     const user = users[0];
 
-    if (user.status !== 'active') {
+    // 'expired' is answered once the password is checked (below), like the
+    // portal rule: the end date is only told to whoever knows the password.
+    if (user.status !== 'active' && user.status !== 'expired') {
       const messages: Record<string, string> = {
         pending: user.role === 'externe'
-          ? "Votre demande d'accès est en attente de validation par un administrateur."
+          ? "Votre demande d'accès est en attente de validation par l'organisation (votre interlocuteur ou un administrateur)."
           : "Votre compte est en attente d'activation par votre responsable.",
         suspended: 'Votre compte a été suspendu. Contactez votre administrateur.',
         deactivated: 'Votre compte a été désactivé.',
+        invited: "Votre invitation n'a pas encore été acceptée : utilisez le lien reçu par email pour choisir votre mot de passe.",
       };
       await AuditService.log(user.tenant_id, user.id, 'LOGIN_FAILED', 'users', user.id, {
         reason: `account_${user.status}`,
@@ -436,6 +478,16 @@ export class AuthService {
       );
     }
 
+    // Time-limited access (external participants): past the end date, no session.
+    if (isAccessExpired(user)) {
+      await AuditService.log(user.tenant_id, user.id, 'LOGIN_FAILED', 'users', user.id, {
+        reason: 'access_expired',
+        ip: data.ip,
+        userAgent: data.userAgent,
+      });
+      throw accessExpiredError(user.access_expires_at);
+    }
+
     // Password older than the organization allows: no session until a new one is chosen.
     if (settings.passwordExpiryDays > 0) {
       const ageDays = (dbNow - new Date(user.password_set_at).getTime()) / 86_400_000;
@@ -483,6 +535,10 @@ export class AuthService {
       { userId: challenge.user_id }
     );
     const user = users[0];
+    // The end date may have passed between the password and the code.
+    if (user && isAccessExpired(user)) {
+      throw accessExpiredError(user.access_expires_at);
+    }
     if (!user || user.status !== 'active' || !user.is_active) {
       throw UnauthorizedError('Account is disabled');
     }
@@ -582,11 +638,19 @@ export class AuthService {
       service_id: number;
       is_active: boolean;
       token_version: number;
+      access_expires_at: Date | null;
+      access_expired: number;
     }>(
-      `SELECT id, tenant_id, email, role, enterprise_id, direction_id, service_id, is_active, token_version
+      `SELECT id, tenant_id, email, role, enterprise_id, direction_id, service_id, is_active, token_version,
+              access_expires_at, ${accessExpiredSql()} AS access_expired
        FROM users WHERE id = @id AND deleted_at IS NULL`,
       { id: payload.id }
     );
+
+    // Past the access end date, a session can't be renewed either.
+    if (users.length > 0 && isAccessExpired(users[0])) {
+      throw accessExpiredError(users[0].access_expires_at);
+    }
 
     if (users.length === 0 || !users[0].is_active) {
       throw UnauthorizedError('User not found or inactive');
@@ -807,14 +871,26 @@ export class AuthService {
       service_id: number;
       token_version: number;
       status: string;
+      access_expires_at: Date | null;
+      access_expired: number;
     }>(
       `SELECT id, tenant_id, email, display_name, role,
-              enterprise_id, direction_id, service_id, token_version, status
+              enterprise_id, direction_id, service_id, token_version, status,
+              access_expires_at, ${accessExpiredSql()} AS access_expired
        FROM users WHERE id = @userId`,
       { userId }
     );
 
     const user = users[0];
+
+    if (isAccessExpired(user)) {
+      await AuditService.log(user.tenant_id, user.id, 'LOGIN_FAILED', 'users', user.id, {
+        reason: 'access_expired',
+        provider,
+        ip: profile.ip,
+      });
+      throw accessExpiredError(user.access_expires_at);
+    }
 
     // A suspended/deactivated/pending account used to get in through SSO anyway:
     // only password logins checked the status.
@@ -883,6 +959,8 @@ export class AuthService {
     );
 
     if (existingUsers.length > 0) {
+      // Before the "disabled" answer: an expired account (also inactive) says why.
+      await this.assertAccessNotExpired(existingUsers[0].id);
       if (!existingUsers[0].is_active) {
         throw UnauthorizedError('Account is disabled');
       }
@@ -1316,6 +1394,17 @@ export class AuthService {
         403,
         'EMAIL_DOMAIN_NOT_ALLOWED'
       );
+    }
+  }
+
+  /** 401 ACCESS_EXPIRED when the account's access end date (external participants) has passed. */
+  private static async assertAccessNotExpired(userId: number): Promise<void> {
+    const rows = await DatabaseService.query<{ status: string; access_expires_at: Date | null; access_expired: number }>(
+      `SELECT status, access_expires_at, ${accessExpiredSql()} AS access_expired FROM users WHERE id = @userId`,
+      { userId }
+    );
+    if (rows[0] && isAccessExpired(rows[0])) {
+      throw accessExpiredError(rows[0].access_expires_at);
     }
   }
 

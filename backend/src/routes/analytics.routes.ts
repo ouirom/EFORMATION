@@ -8,6 +8,7 @@ import { BadRequestError } from '../middleware/error.middleware';
 import { db, IS_PG } from '../database/db-helpers';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { teamAssignmentClause } from '../utils/teamAssignment';
+import { staffUserIdSql, staffUserSql } from '../utils/population';
 import { dayKey, getTenantTimezone, shiftDayKey } from '../utils/tenantTime';
 import { TenantPlatformSettings, TenantSettingsService, levelFromXp } from '../services/tenant-settings.service';
 
@@ -241,6 +242,7 @@ router.get('/my-courses', authenticate, asyncHandler(async (req: AuthRequest, re
            OR (ca.assignment_type = 'direction' AND ca.target_id = @directionId)
            OR (ca.assignment_type = 'service' AND ca.target_id = @serviceId)
            OR (ca.assignment_type = 'role' AND ca.target_role = @userRole)
+           OR (ca.assignment_type = 'external_entity' AND ca.target_id = @externalEntityId)
            OR ${teamAssignmentClause('ca', 'userId', 'enterpriseId', 'directionId', 'serviceId', 'subsidiaryId')}
          )
        GROUP BY ca.course_id
@@ -256,6 +258,8 @@ router.get('/my-courses', authenticate, asyncHandler(async (req: AuthRequest, re
       directionId: directionId || 0,
       serviceId: serviceId || 0,
       userRole,
+      // Partner entity of an external participant (assignment type 'external_entity').
+      externalEntityId: req.user!.externalEntityId || 0,
     }
   );
 
@@ -290,12 +294,14 @@ router.get('/my-courses', authenticate, asyncHandler(async (req: AuthRequest, re
  * counting only published, non-deleted courses), within the organization's
  * leaderboard scope: the whole organization, the requester's direction or
  * service, or hidden (empty list). Empty too when XP is turned off.
+ * Staff only (E6): external participants are never ranked, and get no
+ * leaderboard themselves (hidden).
  */
 router.get('/leaderboard', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const tenantId = req.user!.tenantId;
   const limit = Math.min(parseInt(req.query.limit as string, 10) || 5, 20);
   const settings = await TenantSettingsService.get(tenantId);
-  const scope = settings.enableXp ? settings.leaderboardScope : 'hidden';
+  const scope = settings.enableXp && req.user!.role !== 'externe' ? settings.leaderboardScope : 'hidden';
 
   const params: Record<string, unknown> = { tenantId, limit };
   let scopeClause = '';
@@ -332,7 +338,7 @@ router.get('/leaderboard', authenticate, asyncHandler(async (req: AuthRequest, r
            FROM lesson_progress lp ${lessonCourseJoin('lp')}
            WHERE lp.tenant_id = @tenantId GROUP BY lp.user_id
          ) l ON l.user_id = u.id
-         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL ${scopeClause}
+         WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND ${staffUserSql('u')} ${scopeClause}
          ORDER BY xp DESC`;
 
   const rows = await DatabaseService.query<any>(
@@ -454,7 +460,9 @@ router.post('/my-team/report/run', authenticate, authorize('admin'), asyncHandle
 
 /**
  * @route GET /api/v1/analytics/dashboard
- * @desc Get dashboard analytics overview (Admin)
+ * @desc Get dashboard analytics overview (Admin). Staff only (E6): every
+ * people-based figure leaves the external participants out (they have their own
+ * header in « Intervenants externes » and their own reports).
  */
 router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager'), asyncHandler(async (req: AuthRequest, res) => {
   const tenantId = req.user!.tenantId;
@@ -488,7 +496,7 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
          SUM(CASE WHEN created_at >= @startDate THEN 1 ELSE 0 END) as new_users,
          SUM(CASE WHEN created_at >= @prevStartDate AND created_at < @startDate THEN 1 ELSE 0 END) as prev_new_users,
          SUM(CASE WHEN is_active = ${db.bool(true)} THEN 1 ELSE 0 END) as active_users
-       FROM users WHERE tenant_id = @tenantId AND deleted_at IS NULL`,
+       FROM users u WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL AND ${staffUserSql('u')}`,
       { tenantId, startDate, prevStartDate }
     ),
     // Course statistics (same previous-period pattern as user statistics).
@@ -512,7 +520,7 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
          AVG(CASE WHEN enrolled_at >= @prevStartDate AND enrolled_at < @startDate THEN progress_percent END) as prev_cohort_avg_progress
        FROM enrollments e
        JOIN courses c ON e.course_id = c.id
-       WHERE c.tenant_id = @tenantId`,
+       WHERE c.tenant_id = @tenantId AND ${staffUserIdSql('e.user_id')}`,
       { tenantId, startDate, prevStartDate }
     ),
     // Completion statistics
@@ -522,7 +530,8 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
          COUNT(DISTINCT e.user_id) as unique_completers
        FROM enrollments e
        JOIN courses c ON e.course_id = c.id
-       WHERE c.tenant_id = @tenantId AND e.progress_percent >= 100 AND e.completed_at >= @startDate`,
+       WHERE c.tenant_id = @tenantId AND e.progress_percent >= 100 AND e.completed_at >= @startDate
+         AND ${staffUserIdSql('e.user_id')}`,
       { tenantId, startDate }
     ),
     // Quiz statistics
@@ -533,7 +542,7 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
          SUM(CASE WHEN passed = ${db.bool(true)} THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0) as pass_rate
        FROM quiz_attempts qa
        JOIN quizzes q ON qa.quiz_id = q.id
-       WHERE q.tenant_id = @tenantId AND qa.completed_at >= @startDate`,
+       WHERE q.tenant_id = @tenantId AND qa.completed_at >= @startDate AND ${staffUserIdSql('qa.user_id')}`,
       { tenantId, startDate }
     ),
     // Recent activity
@@ -557,6 +566,7 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
       `SELECT CAST(created_at AS DATE) as date, COUNT(*) as count
        FROM audit_logs
        WHERE tenant_id = @tenantId AND action IN ('USER_LOGIN', 'LDAP_LOGIN') AND created_at >= @startDate
+         AND ${staffUserIdSql('audit_logs.user_id')}
        GROUP BY CAST(created_at AS DATE)
        ORDER BY date`,
       { tenantId, startDate }
@@ -565,7 +575,7 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
     DatabaseService.query<any>(
       `SELECT SUM(time_spent_seconds) as total_seconds
        FROM lesson_progress
-       WHERE tenant_id = @tenantId AND last_accessed_at >= @startDate`,
+       WHERE tenant_id = @tenantId AND last_accessed_at >= @startDate AND ${staffUserIdSql('lesson_progress.user_id')}`,
       { tenantId, startDate }
     ),
     // Previous equal-length period, for trend comparisons.
@@ -574,20 +584,21 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
        FROM enrollments e
        JOIN courses c ON e.course_id = c.id
        WHERE c.tenant_id = @tenantId AND e.progress_percent >= 100
-         AND e.completed_at >= @prevStartDate AND e.completed_at < @startDate`,
+         AND e.completed_at >= @prevStartDate AND e.completed_at < @startDate AND ${staffUserIdSql('e.user_id')}`,
       { tenantId, startDate, prevStartDate }
     ),
     DatabaseService.query<any>(
       `SELECT SUM(time_spent_seconds) as total_seconds
        FROM lesson_progress
-       WHERE tenant_id = @tenantId AND last_accessed_at >= @prevStartDate AND last_accessed_at < @startDate`,
+       WHERE tenant_id = @tenantId AND last_accessed_at >= @prevStartDate AND last_accessed_at < @startDate
+         AND ${staffUserIdSql('lesson_progress.user_id')}`,
       { tenantId, startDate, prevStartDate }
     ),
     // Certificates issued, all-time (not windowed to timeRange -- this is a
     // running total shown alongside the period-scoped metrics, same as other
     // cumulative counters on this dashboard).
     DatabaseService.query<any>(
-      'SELECT COUNT(*) as total FROM certificates WHERE tenant_id = @tenantId',
+      `SELECT COUNT(*) as total FROM certificates WHERE tenant_id = @tenantId AND ${staffUserIdSql('certificates.user_id')}`,
       { tenantId }
     ),
   ]);
@@ -665,8 +676,8 @@ router.get('/users', authenticate, authorize('admin', 'director'), asyncHandler(
     `SELECT
        CAST(created_at AS DATE) as date,
        COUNT(*) as new_users
-     FROM users
-     WHERE tenant_id = @tenantId AND created_at >= ${db.dateAdd('day', '-30', db.now())}
+     FROM users u
+     WHERE u.tenant_id = @tenantId AND u.created_at >= ${db.dateAdd('day', '-30', db.now())} AND ${staffUserSql('u')}
      GROUP BY CAST(created_at AS DATE)
      ORDER BY date`,
     { tenantId }
@@ -675,7 +686,7 @@ router.get('/users', authenticate, authorize('admin', 'director'), asyncHandler(
   // Users by role
   const usersByRole = await DatabaseService.query<any>(
     `SELECT role, COUNT(*) as count
-     FROM users WHERE tenant_id = @tenantId
+     FROM users u WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
      GROUP BY role`,
     { tenantId }
   );
@@ -685,7 +696,7 @@ router.get('/users', authenticate, authorize('admin', 'director'), asyncHandler(
     `SELECT e.name as organization, COUNT(u.id) as count
      FROM users u
      JOIN enterprises e ON u.enterprise_id = e.id
-     WHERE u.tenant_id = @tenantId
+     WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
      GROUP BY e.id, e.name
      ORDER BY count DESC`,
     { tenantId }
@@ -697,14 +708,14 @@ router.get('/users', authenticate, authorize('admin', 'director'), asyncHandler(
       ? `SELECT u.id, u.display_name, u.email, COUNT(al.id) as activity_count
          FROM users u
          LEFT JOIN audit_logs al ON u.id = al.user_id AND al.created_at >= ${db.dateAdd('day', '-30', db.now())}
-         WHERE u.tenant_id = @tenantId
+         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name, u.email
          ORDER BY activity_count DESC
          LIMIT 10`
       : `SELECT TOP 10 u.id, u.display_name, u.email, COUNT(al.id) as activity_count
          FROM users u
          LEFT JOIN audit_logs al ON u.id = al.user_id AND al.created_at >= ${db.dateAdd('day', '-30', db.now())}
-         WHERE u.tenant_id = @tenantId
+         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name, u.email
          ORDER BY activity_count DESC`,
     { tenantId }
@@ -735,7 +746,7 @@ router.get('/courses', authenticate, authorize('admin', 'director', 'manager'), 
             AVG(e.progress_percent) as avg_progress,
             SUM(CASE WHEN e.progress_percent >= 100 THEN 1 ELSE 0 END) as completions
      FROM courses c
-     LEFT JOIN enrollments e ON c.id = e.course_id
+     LEFT JOIN enrollments e ON c.id = e.course_id AND ${staffUserIdSql('e.user_id')}
      WHERE c.tenant_id = @tenantId
      GROUP BY c.id, c.title
      ORDER BY enrollment_count DESC`,
@@ -759,7 +770,7 @@ router.get('/courses', authenticate, authorize('admin', 'director', 'manager'), 
                  THEN SUM(CASE WHEN e.progress_percent >= 100 THEN 1 ELSE 0 END) * 100.0 / COUNT(e.id)
                  ELSE 0 END as completion_rate
      FROM courses c
-     LEFT JOIN enrollments e ON c.id = e.course_id
+     LEFT JOIN enrollments e ON c.id = e.course_id AND ${staffUserIdSql('e.user_id')}
      WHERE c.tenant_id = @tenantId
      GROUP BY c.id, c.title
      ORDER BY completion_rate DESC`,
@@ -791,13 +802,13 @@ router.get(
 
     const [enrolledResult, lessons] = await Promise.all([
       DatabaseService.query<{ total: number }>(
-        `SELECT COUNT(DISTINCT user_id) as total FROM enrollments WHERE course_id = @courseId`,
+        `SELECT COUNT(DISTINCT user_id) as total FROM enrollments WHERE course_id = @courseId AND ${staffUserIdSql('enrollments.user_id')}`,
         { courseId }
       ),
       DatabaseService.query<any>(
         `SELECT l.id as lesson_id, l.title, m.title as module_title,
                 (SELECT COUNT(DISTINCT lp.user_id) FROM lesson_progress lp
-                 WHERE lp.lesson_id = l.id AND lp.status = 'completed') as completed_count
+                 WHERE lp.lesson_id = l.id AND lp.status = 'completed' AND ${staffUserIdSql('lp.user_id')}) as completed_count
          FROM lessons l
          JOIN modules m ON m.id = l.module_id
          WHERE m.course_id = @courseId AND m.tenant_id = @tenantId
@@ -855,6 +866,7 @@ router.get('/learning', authenticate, authorize('admin', 'director', 'manager'),
      WHERE tenant_id = @tenantId
        AND status = 'completed'
        AND completed_at >= ${db.dateAdd('day', '-30', db.now())}
+       AND ${staffUserIdSql('lesson_progress.user_id')}
      GROUP BY CAST(completed_at AS DATE)
      ORDER BY date`,
     { tenantId }
@@ -867,7 +879,7 @@ router.get('/learning', authenticate, authorize('admin', 'director', 'manager'),
             AVG(${db.diffDays('e.enrolled_at', 'e.completed_at')}) as avg_days_to_complete
      FROM courses c
      JOIN enrollments e ON c.id = e.course_id
-     WHERE c.tenant_id = @tenantId AND e.completed_at IS NOT NULL
+     WHERE c.tenant_id = @tenantId AND e.completed_at IS NOT NULL AND ${staffUserIdSql('e.user_id')}
      GROUP BY c.id, c.title
      HAVING COUNT(*) >= 3`,
     { tenantId }
@@ -882,7 +894,7 @@ router.get('/learning', authenticate, authorize('admin', 'director', 'manager'),
             MAX(qa.score) as max_score
      FROM quizzes q
      JOIN quiz_attempts qa ON q.id = qa.quiz_id
-     WHERE q.tenant_id = @tenantId
+     WHERE q.tenant_id = @tenantId AND ${staffUserIdSql('qa.user_id')}
      GROUP BY q.id, q.title`,
     { tenantId }
   );
@@ -901,7 +913,7 @@ router.get('/learning', authenticate, authorize('admin', 'director', 'manager'),
        COUNT(*) as count
      FROM enrollments e
      JOIN courses c ON e.course_id = c.id
-     WHERE c.tenant_id = @tenantId
+     WHERE c.tenant_id = @tenantId AND ${staffUserIdSql('e.user_id')}
      GROUP BY
        CASE
          WHEN e.progress_percent = 0 THEN 'Not Started'
@@ -936,7 +948,7 @@ router.get('/badges', authenticate, authorize('admin', 'director'), asyncHandler
   const badgeDistribution = await DatabaseService.query<any>(
     `SELECT b.id, b.name, b.badge_type, COUNT(ab.id) as awarded_count
      FROM badges b
-     LEFT JOIN user_badges ab ON b.id = ab.badge_id
+     LEFT JOIN user_badges ab ON b.id = ab.badge_id AND ${staffUserIdSql('ab.user_id')}
      WHERE b.tenant_id = @tenantId
      GROUP BY b.id, b.name, b.badge_type
      ORDER BY awarded_count DESC`,
@@ -948,7 +960,7 @@ router.get('/badges', authenticate, authorize('admin', 'director'), asyncHandler
     `SELECT CAST(awarded_at AS DATE) as date, COUNT(*) as count
      FROM user_badges ab
      JOIN badges b ON ab.badge_id = b.id
-     WHERE b.tenant_id = @tenantId AND awarded_at >= ${db.dateAdd('day', '-30', db.now())}
+     WHERE b.tenant_id = @tenantId AND awarded_at >= ${db.dateAdd('day', '-30', db.now())} AND ${staffUserIdSql('ab.user_id')}
      GROUP BY CAST(awarded_at AS DATE)
      ORDER BY date`,
     { tenantId }
@@ -960,14 +972,14 @@ router.get('/badges', authenticate, authorize('admin', 'director'), asyncHandler
       ? `SELECT u.id, u.display_name, COUNT(ab.id) as badge_count
          FROM users u
          JOIN user_badges ab ON u.id = ab.user_id
-         WHERE u.tenant_id = @tenantId
+         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name
          ORDER BY badge_count DESC
          LIMIT 10`
       : `SELECT TOP 10 u.id, u.display_name, COUNT(ab.id) as badge_count
          FROM users u
          JOIN user_badges ab ON u.id = ab.user_id
-         WHERE u.tenant_id = @tenantId
+         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name
          ORDER BY badge_count DESC`,
     { tenantId }

@@ -8,6 +8,7 @@ import { logger } from '../utils/logger';
 import { ComplianceService } from '../services/compliance.service';
 import { SessionService } from '../services/session.service';
 import { TwoFactorService } from '../services/two-factor.service';
+import { ExternalParticipantService } from '../services/external-participant.service';
 
 /**
  * node-cron fires a new run on schedule regardless of whether the previous run of
@@ -51,6 +52,12 @@ export function startScheduledJobs(): void {
   // configured threshold (admin-set per role via /settings/inactivity-policies).
   cron.schedule('45 8 * * *', withLock('Inactivity suspension', () => InactivitySuspensionService.runDailySuspensions()));
 
+  // Daily at 08:50 server time: external participants' access -- reminders before
+  // the end date (+ admin digest), then expiry of the accounts past it. Sessions
+  // are already refused past the end date by authenticate(); this marks the
+  // account expired and closes its sessions.
+  cron.schedule('50 8 * * *', withLock('External access expiry', () => ExternalParticipantService.runDailyExpiry()));
+
   // 03:30: purge activity-log rows older than each organization's retention (Conformité).
   cron.schedule('30 3 * * *', withLock('Activity log retention', () => ComplianceService.purgeAuditLogs()));
 
@@ -66,5 +73,5 @@ export function startScheduledJobs(): void {
   // tighter cadence to reliably land within its 2-hour lookahead window.
   cron.schedule('0 * * * *', withLock('Live session reminder', () => LiveSessionReminderService.runUpcomingReminders()));
 
-  logger.info('Scheduled jobs registered (assignment reminders, certificate expiry, team reports, inactivity suspension, live session reminders, session purge)');
+  logger.info('Scheduled jobs registered (assignment reminders, certificate expiry, team reports, inactivity suspension, external access expiry, live session reminders, session purge)');
 }

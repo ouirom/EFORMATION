@@ -27,7 +27,8 @@ import {
   Pencil,
   Calendar,
   CheckCircle,
-  UsersRound
+  UsersRound,
+  Briefcase
 } from 'lucide-react'
 
 function PageLoading() {
@@ -109,6 +110,13 @@ export default function AdminAssignmentsPage() {
     queryKey: ['admin-teams-for-assignment'],
     queryFn: () => api.teams.list(),
     enabled: assignmentData.assignmentType === 'team',
+  })
+
+  // Partner entities of the external participants (active ones only can be assigned).
+  const { data: externalEntities = [] } = useQuery({
+    queryKey: ['admin-external-entities', 'active'],
+    queryFn: async () => (await api.get('/externals/entities', { params: { status: 'active' } })).data.data,
+    enabled: assignmentData.assignmentType === 'external_entity',
   })
 
   const { data: courseLessons = [] } = useQuery({
@@ -224,6 +232,7 @@ export default function AdminAssignmentsPage() {
       case 'direction': return directions
       case 'service': return services
       case 'team': return teams
+      case 'external_entity': return externalEntities
       default: return []
     }
   }
@@ -350,12 +359,15 @@ export default function AdminAssignmentsPage() {
                             assignment.assignmentType === 'subsidiary' ? 'bg-indigo-100' :
                             assignment.assignmentType === 'direction' ? 'bg-green-100' :
                             assignment.assignmentType === 'team' ? 'bg-teal-100' :
+                            assignment.assignmentType === 'external_entity' ? 'bg-amber-100' :
                             'bg-orange-100'
                           }`}>
                             {assignment.assignmentType === 'user' ? (
                               <Users className="h-5 w-5 text-blue-600" />
                             ) : assignment.assignmentType === 'team' ? (
                               <UsersRound className="h-5 w-5 text-teal-600" />
+                            ) : assignment.assignmentType === 'external_entity' ? (
+                              <Briefcase className="h-5 w-5 text-amber-700" />
                             ) : (
                               <Building2 className="h-5 w-5 text-purple-600" />
                             )}
@@ -369,7 +381,8 @@ export default function AdminAssignmentsPage() {
                                  assignment.assignmentType === 'subsidiary' ? t('assignments.assignmentsPanel.types.subsidiary') :
                                  assignment.assignmentType === 'direction' ? t('assignments.assignmentsPanel.types.direction') :
                                  assignment.assignmentType === 'service' ? t('assignments.assignmentsPanel.types.service') :
-                                 assignment.assignmentType === 'team' ? t('assignments.assignmentsPanel.types.team') : t('assignments.assignmentsPanel.types.role')}
+                                 assignment.assignmentType === 'team' ? t('assignments.assignmentsPanel.types.team') :
+                                 assignment.assignmentType === 'external_entity' ? t('assignments.assignmentsPanel.types.external_entity') : t('assignments.assignmentsPanel.types.role')}
                               </Badge>
                               {assignment.lessonTitle && (
                                 <Badge className="bg-indigo-100 text-indigo-800 text-xs">{assignment.lessonTitle}</Badge>
@@ -524,8 +537,14 @@ export default function AdminAssignmentsPage() {
                   <SelectItem value="direction">{t('assignments.assignDialog.types.direction')}</SelectItem>
                   <SelectItem value="service">{t('assignments.assignDialog.types.service')}</SelectItem>
                   <SelectItem value="team">{t('assignments.assignDialog.types.team')}</SelectItem>
+                  <SelectItem value="external_entity">{t('assignments.assignDialog.types.external_entity')}</SelectItem>
                 </SelectContent>
               </Select>
+              {assignmentData.assignmentType === 'external_entity' && (
+                <p className="text-xs text-muted-foreground" data-hint="external-entity">
+                  {t('assignments.assignDialog.externalEntityHint')}
+                </p>
+              )}
             </div>
 
             {assignmentData.assignmentType === 'user' && (

@@ -19,6 +19,8 @@ export interface FieldSpec {
   disabledWhen?: (values: Record<string, any>) => boolean
   /** Numbers where 0 means off/unlimited/forever: label key used for the default display. */
   zeroLabelKey?: string
+  /** Domain lists: what an empty list means (default: any domain). */
+  emptyLabelKey?: string
 }
 
 export interface FieldGroup {
@@ -153,6 +155,28 @@ export const COMPLIANCE_GROUPS: FieldGroup[] = [
       { key: 'privacyPolicyUrl', type: 'url', labelKey: `${C}.privacyPolicyUrl`, hintKey: `${C}.hints.privacyPolicyUrl` },
       { key: 'privacyContactEmail', type: 'email', labelKey: `${C}.privacyContactEmail`, hintKey: `${C}.hints.privacyContactEmail` },
       { key: 'legalNotice', type: 'textarea', max: 20000, labelKey: `${C}.legalNotice`, hintKey: `${C}.hints.legalNotice` },
+    ],
+  },
+]
+
+const E = `${D}.externals`
+/** Tab « Intervenants externes »: the rules of the external participants' portal and access. */
+export const EXTERNAL_GROUPS: FieldGroup[] = [
+  {
+    titleKey: 'organization.tabs.groups.externalRegistration',
+    fields: [
+      { key: 'externalSelfRegistration', type: 'bool', labelKey: `${E}.externalSelfRegistration`, hintKey: `${E}.hints.externalSelfRegistration` },
+      { key: 'externalRequireApproval', type: 'bool', labelKey: `${E}.externalRequireApproval`, hintKey: `${E}.hints.externalRequireApproval` },
+      { key: 'externalAllowEntityProposal', type: 'bool', labelKey: `${E}.externalAllowEntityProposal`, hintKey: `${E}.hints.externalAllowEntityProposal` },
+      { key: 'externalAllowedEmailDomains', type: 'domains', labelKey: `${E}.externalAllowedEmailDomains`, hintKey: `${E}.hints.externalAllowedEmailDomains` },
+      { key: 'externalBlockedEmailDomains', type: 'domains', labelKey: `${E}.externalBlockedEmailDomains`, hintKey: `${E}.hints.externalBlockedEmailDomains`, emptyLabelKey: `${E}.noBlockedDomain` },
+    ],
+  },
+  {
+    titleKey: 'organization.tabs.groups.externalAccess',
+    fields: [
+      { key: 'externalDefaultAccessDays', type: 'int', min: 0, max: 3650, labelKey: `${E}.externalDefaultAccessDays`, hintKey: `${E}.hints.externalDefaultAccessDays`, zeroLabelKey: `${E}.unlimited` },
+      { key: 'externalExpiryReminderDays', type: 'int', min: 0, max: 90, labelKey: `${E}.externalExpiryReminderDays`, hintKey: `${E}.hints.externalExpiryReminderDays`, zeroLabelKey: 'organization.learning.off' },
     ],
   },
 ]

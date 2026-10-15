@@ -90,6 +90,8 @@ interface RecommendationInput {
   completedCourses: any[];
   preferences: any;
   limit: number;
+  /** Extra condition on the `c` courses alias (an external's reserved catalogue), '' for staff. */
+  courseFilter?: { sql: string; params: Record<string, unknown> };
 }
 
 export class AIService {
@@ -280,8 +282,8 @@ Respond with JSON:
       `SELECT c.id, c.title, c.description, c.category, c.level
        FROM courses c
        WHERE c.tenant_id = @tenantId AND c.is_published = ${db.bool(true)} AND c.deleted_at IS NULL
-       AND c.id NOT IN (SELECT course_id FROM enrollments WHERE user_id = @userId)`,
-      { tenantId: input.tenantId, userId: input.userId }
+       AND c.id NOT IN (SELECT course_id FROM enrollments WHERE user_id = @userId)${input.courseFilter?.sql ?? ''}`,
+      { tenantId: input.tenantId, userId: input.userId, ...(input.courseFilter?.params ?? {}) }
     );
 
     if (!openai || availableCourses.length === 0) {
