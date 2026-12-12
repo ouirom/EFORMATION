@@ -9,7 +9,7 @@ export default function AuthLayout() {
           <div className="h-12 w-12 rounded-xl bg-primary flex items-center justify-center">
             <span className="text-2xl font-bold text-primary-foreground">E</span>
           </div>
-          <span className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+          <span className="text-3xl font-bold text-primary">
             E-Formation
           </span>
         </Link>

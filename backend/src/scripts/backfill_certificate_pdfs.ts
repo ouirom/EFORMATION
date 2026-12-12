@@ -7,7 +7,7 @@
 // Run from backend/: npx ts-node src/scripts/backfill_certificate_pdfs.ts
 import { DatabaseService } from '../services/database.service';
 import { generateCertificatePDF } from '../routes/certificate.routes';
-import { IS_PG } from '../database/db-helpers';
+
 
 async function main() {
   await DatabaseService.initialize();
@@ -26,13 +26,9 @@ async function main() {
     const pdfPath = await generateCertificatePDF(cert.serial, cert.user_name, cert.course_title, cert.issued_at, cert.tenant_id);
 
     const fileResult = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
+      `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
            VALUES (@tenantId, @filename, 'application/pdf', @storageKey, @createdBy)
-           RETURNING id`
-        : `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @filename, 'application/pdf', @storageKey, @createdBy)`,
+           RETURNING id`,
       {
         tenantId: cert.tenant_id,
         filename: `certificate_${cert.serial}.pdf`,

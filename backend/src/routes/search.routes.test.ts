@@ -123,7 +123,7 @@ describe('GET /search', () => {
 
 /** The publication filter every course query must carry (courses.status doesn't exist). */
 function expectRealPublicationColumns(sql: string) {
-  expect(sql).toMatch(/c\.is_published = (true|1)/);
+  expect(sql).toMatch(/c\.is_published = TRUE/);
   expect(sql).toContain('c.deleted_at IS NULL');
   expect(sql).not.toMatch(/\bstatus\s*=\s*'published'/);
 }

@@ -3,7 +3,7 @@ import { body, validationResult } from 'express-validator';
 import { DatabaseService } from '../services/database.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 
 const router = Router();
 
@@ -202,13 +202,9 @@ router.post(
       const tenantId = req.user!.tenantId;
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO teams (tenant_id, name, description, created_by)
+        `INSERT INTO teams (tenant_id, name, description, created_by)
              VALUES (@tenantId, @name, @description, @createdBy)
-             RETURNING id`
-          : `INSERT INTO teams (tenant_id, name, description, created_by)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @name, @description, @createdBy)`,
+             RETURNING id`,
         {
           tenantId,
           name: req.body.name,

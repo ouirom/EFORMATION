@@ -50,6 +50,7 @@ import {
 import { Link } from 'react-router-dom'
 import { api } from '@/services/api'
 import { getRoleLabel } from '@/lib/utils'
+import { CoverPicker } from '@/components/admin/CoverPicker'
 import { useCategoryLabel, useCourseCategories } from '@/lib/categories'
 
 export default function AdminCoursesPage() {
@@ -72,6 +73,7 @@ export default function AdminCoursesPage() {
     category: '',
     duration: '',
     level: 'beginner',
+    coverFileId: null as number | null,
     audienceScope: { level: 'general', ids: [] as number[], roles: [] as string[] },
   })
   const [editCourse, setEditCourse] = useState({
@@ -82,8 +84,11 @@ export default function AdminCoursesPage() {
     level: 'beginner',
     isPublished: false,
     visibleToExternals: false,
+    coverFileId: null as number | null,
     audienceScope: { level: 'general', ids: [] as number[], roles: [] as string[] },
   })
+  // Set only when the cover is changed in the edit dialog, so an unchanged cover is never resent.
+  const [editCoverDirty, setEditCoverDirty] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-courses', { search, status: statusFilter, category: categoryFilter }],
@@ -101,7 +106,7 @@ export default function AdminCoursesPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
       toast({ title: tCommon('status.success'), description: t('courses.toasts.createdDescription') })
       setIsAddDialogOpen(false)
-      setNewCourse({ title: '', description: '', category: '', duration: '', level: 'beginner', audienceScope: { level: 'general', ids: [], roles: [] } })
+      setNewCourse({ title: '', description: '', category: '', duration: '', level: 'beginner', coverFileId: null, audienceScope: { level: 'general', ids: [], roles: [] } })
     },
     onError: (error: any) => {
       console.error('Error creating course:', error)
@@ -196,6 +201,9 @@ export default function AdminCoursesPage() {
       level: newCourse.level || undefined,
       audienceScope: newCourse.audienceScope,
     }
+    if (newCourse.coverFileId) {
+      courseData.coverFileId = newCourse.coverFileId
+    }
     if (newCourse.duration && newCourse.duration.trim() !== '') {
       courseData.duration = parseInt(newCourse.duration, 10)
     }
@@ -204,8 +212,10 @@ export default function AdminCoursesPage() {
 
   const handleEditCourse = (course: any) => {
     setSelectedCourse(course)
+    setEditCoverDirty(false)
     setEditCourse({
       title: course.title || '',
+      coverFileId: course.coverFileId ?? course.cover_file_id ?? null,
       description: course.description || '',
       category: course.category || '',
       duration: course.duration || '',
@@ -228,6 +238,9 @@ export default function AdminCoursesPage() {
       isPublished: editCourse.isPublished,
       visibleToExternals: editCourse.visibleToExternals,
       audienceScope: editCourse.audienceScope,
+    }
+    if (editCoverDirty) {
+      courseData.coverFileId = editCourse.coverFileId
     }
     if (editCourse.duration && String(editCourse.duration).trim() !== '') {
       courseData.duration = parseInt(String(editCourse.duration), 10)
@@ -542,6 +555,13 @@ export default function AdminCoursesPage() {
                 onChange={(e) => setNewCourse({ ...newCourse, title: e.target.value })}
               />
             </div>
+            <CoverPicker
+              value={newCourse.coverFileId}
+              onChange={(id) => setNewCourse({ ...newCourse, coverFileId: id })}
+              label={t('cover.courseLabel')}
+              folder="covers"
+              disabled={createMutation.isPending}
+            />
             <div className="space-y-2">
               <Label htmlFor="description">{t('courses.addDialog.descriptionLabel')}</Label>
               <Textarea
@@ -630,6 +650,16 @@ export default function AdminCoursesPage() {
                 onChange={(e) => setEditCourse({ ...editCourse, title: e.target.value })}
               />
             </div>
+            <CoverPicker
+              value={editCourse.coverFileId}
+              onChange={(id) => {
+                setEditCourse({ ...editCourse, coverFileId: id })
+                setEditCoverDirty(true)
+              }}
+              label={t('cover.courseLabel')}
+              folder="covers"
+              disabled={updateMutation.isPending}
+            />
             <div className="space-y-2">
               <Label htmlFor="editDescription">{t('courses.addDialog.descriptionLabel')}</Label>
               <Textarea

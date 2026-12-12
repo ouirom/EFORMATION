@@ -44,23 +44,13 @@ export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
   host: process.env.HOST || 'localhost',
 
-  // Database — client selects which backend DatabaseService uses under the hood.
-  // 'pg' (default): the live deployment runs on PostgreSQL via Knex. 'mssql' is kept
-  // as a fallback for the native mssql/msnodesqlv8 Windows-auth driver, for SQL Server
-  // instances configured Windows-Auth-only (see SERVERPROPERTY('IsIntegratedSecurityOnly'))
-  // that can't use the SQL-login auth Knex's tedious-based mssql client requires.
+  // Database — PostgreSQL via Knex.
   database: {
-    client: process.env.DB_CLIENT || 'pg',
     server: process.env.DB_HOST || 'localhost',
     database: process.env.DB_NAME || 'db_eformation',
     port: parseInt(process.env.DB_PORT || '', 10) || undefined,
     user: process.env.DB_USER || '',
     password: process.env.DB_PASSWORD || '',
-    options: {
-      encrypt: process.env.DB_ENCRYPT === 'true',
-      trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
-      enableArithAbort: true,
-    },
     ssl: process.env.DB_SSL === 'true',
     pool: {
       max: 10,
@@ -75,13 +65,6 @@ export const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     refreshSecret: process.env.JWT_REFRESH_SECRET || 'your-refresh-secret-key-change-in-production',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
-  },
-
-  // Redis
-  redis: {
-    host: process.env.REDIS_HOST || 'localhost',
-    port: parseInt(process.env.REDIS_PORT || '6379', 10),
-    password: process.env.REDIS_PASSWORD || undefined,
   },
 
   // Frontend

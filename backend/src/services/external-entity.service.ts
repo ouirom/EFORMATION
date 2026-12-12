@@ -1,5 +1,5 @@
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { SessionService } from './session.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../middleware/error.middleware';
 import { accessExpiredSql } from '../utils/accessExpiry';
@@ -266,9 +266,7 @@ export class ExternalEntityService {
     let inserted: { id: number }[];
     try {
       inserted = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO external_entities (${columns}) VALUES (${values}) RETURNING id`
-          : `INSERT INTO external_entities (${columns}) OUTPUT INSERTED.id VALUES (${values})`,
+        `INSERT INTO external_entities (${columns}) VALUES (${values}) RETURNING id`,
         {
           tenantId: scope.tenantId,
           name,

@@ -45,7 +45,7 @@ describe('GET /quizzes/:id', () => {
   it('groups choices correctly under their own question (no N+1 mismatch)', async () => {
     mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup({ id: 5, role: 'agent' })]);
-      if (query === 'SELECT * FROM quizzes WHERE id = @quizId AND tenant_id = @tenantId') {
+      if (query.includes('FROM quizzes q') && query.includes('WHERE q.id = @quizId')) {
         return Promise.resolve([{ id: 50, tenant_id: 10, lesson_id: 7, title: 'Module 1 Quiz', passing_score: 70 }]);
       }
       if (query === 'SELECT * FROM questions WHERE quiz_id = @quizId ORDER BY position') {
@@ -85,7 +85,7 @@ describe('GET /quizzes/:id', () => {
   it('returns 404 for a quiz outside the caller tenant', async () => {
     mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
-      if (query === 'SELECT * FROM quizzes WHERE id = @quizId AND tenant_id = @tenantId') return Promise.resolve([]);
+      if (query.includes('FROM quizzes q') && query.includes('WHERE q.id = @quizId')) return Promise.resolve([]);
       return Promise.resolve([]);
     });
 
@@ -102,7 +102,7 @@ describe('GET /quizzes/:id/take', () => {
       if (query.includes('SELECT id, title, passing_score, randomized, shuffle_choices FROM quizzes')) {
         return Promise.resolve([{ id: 50, title: 'Module 1 Quiz', passing_score: 70, randomized: false, shuffle_choices: false }]);
       }
-      if (query.includes('SELECT id, type, prompt, position, points FROM questions')) {
+      if (query.includes('SELECT id, type, prompt, position, points, image_file_id FROM questions')) {
         return Promise.resolve([
           { id: 1, type: 'mcq', prompt: 'Q1', position: 1, points: 1 },
           { id: 2, type: 'mcq', prompt: 'Q2', position: 2, points: 1 },
@@ -134,11 +134,13 @@ describe('GET /quizzes/:id/take', () => {
 });
 
 describe('POST /quizzes', () => {
+  beforeEach(() => mockedQuery.mockClear());
+
   it('creates a quiz as a director', async () => {
     mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
       if (query.includes('INSERT INTO quizzes')) return Promise.resolve([{ id: 80 }]);
-      if (query === 'SELECT * FROM quizzes WHERE id = @id') {
+      if (query.includes('FROM quizzes q') && query.includes('WHERE q.id = @quizId')) {
         return Promise.resolve([{ id: 80, tenant_id: 10, lesson_id: 7, title: 'New Quiz', passing_score: 70 }]);
       }
       return Promise.resolve([]);
@@ -165,5 +167,112 @@ describe('POST /quizzes', () => {
       .send({ lessonId: 7, title: 'New Quiz' });
 
     expect(response.status).toBe(403);
+  });
+
+  it('persists a coverFileId that belongs to the tenant', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      if (query.includes('SELECT id FROM file_assets WHERE id = @fileId AND tenant_id = @tenantId')) return Promise.resolve([{ id: 300 }]);
+      if (query.includes('INSERT INTO quizzes')) return Promise.resolve([{ id: 80 }]);
+      if (query.includes('FROM quizzes q') && query.includes('WHERE q.id = @quizId')) {
+        return Promise.resolve([{ id: 80, lesson_id: 7, title: 'New Quiz', cover_file_id: 300, effective_cover_file_id: 300 }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp())
+      .post('/quizzes')
+      .set('Authorization', `Bearer ${directorToken}`)
+      .send({ lessonId: 7, title: 'New Quiz', coverFileId: 300 });
+
+    expect(response.status).toBe(201);
+    const [, params] = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('INSERT INTO quizzes'));
+    expect(params.coverFileId).toBe(300);
+    expect(response.body.data).toMatchObject({ cover_file_id: 300, coverFileId: 300 });
+  });
+
+  it('rejects a coverFileId that belongs to another tenant', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp())
+      .post('/quizzes')
+      .set('Authorization', `Bearer ${directorToken}`)
+      .send({ lessonId: 7, title: 'New Quiz', coverFileId: 999 });
+
+    expect(response.status).toBe(400);
+    expect(mockedQuery.mock.calls.some(([q]: [string]) => q.includes('INSERT INTO quizzes'))).toBe(false);
+  });
+});
+
+describe('GET /quizzes (cover inheritance)', () => {
+  beforeEach(() => mockedQuery.mockClear());
+
+  it('returns the lesson cover for a quiz without its own cover, without writing it back', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup({ id: 5, role: 'agent' })]);
+      if (query.includes('FROM quizzes q') && query.includes('lesson_title')) {
+        // The database resolves COALESCE(q.cover_file_id, lesson cover, course cover).
+        return Promise.resolve([
+          { id: 50, lesson_id: 7, title: 'Module 1 Quiz', cover_file_id: null, effective_cover_file_id: 555, lesson_title: 'Lesson 1' },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp()).get('/quizzes?lessonId=7').set('Authorization', `Bearer ${agentToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0]).toMatchObject({ id: 50, cover_file_id: 555, coverFileId: 555 });
+    expect(response.body.data[0]).not.toHaveProperty('effective_cover_file_id');
+
+    const [listQuery] = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('lesson_title'));
+    expect(listQuery).toContain('COALESCE(q.cover_file_id, cov_l.cover_file_id, cov_c.cover_file_id)');
+    expect(mockedQuery.mock.calls.some(([q]: [string]) => q.includes('UPDATE quizzes'))).toBe(false);
+  });
+});
+
+describe('question images', () => {
+  beforeEach(() => mockedQuery.mockClear());
+
+  function mockQuestionInsert(fileRows: Record<string, any>[]) {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      if (query.startsWith('SELECT id FROM file_assets')) return Promise.resolve(fileRows.map(() => ({ id: 400 })));
+      if (query.startsWith('SELECT mime_type FROM file_assets')) return Promise.resolve(fileRows);
+      if (query.includes('INSERT INTO questions')) return Promise.resolve([{ id: 61 }]);
+      if (query === 'SELECT * FROM questions WHERE id = @questionId') {
+        return Promise.resolve([{ id: 61, quiz_id: 50, type: 'mcq', prompt: 'Q', position: 1, image_file_id: 400 }]);
+      }
+      return Promise.resolve([]);
+    });
+  }
+
+  it('persists an imageFileId on a question and returns it', async () => {
+    mockQuestionInsert([{ mime_type: 'image/png' }]);
+
+    const response = await request(makeApp())
+      .post('/quizzes/50/questions')
+      .set('Authorization', `Bearer ${directorToken}`)
+      .send({ type: 'mcq', prompt: 'Q', position: 1, imageFileId: 400 });
+
+    expect(response.status).toBe(201);
+    const [, params] = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('INSERT INTO questions'));
+    expect(params.imageFileId).toBe(400);
+    expect(response.body.data).toMatchObject({ image_file_id: 400, imageFileId: 400 });
+  });
+
+  it('rejects an imageFileId whose file is not an image', async () => {
+    mockQuestionInsert([{ mime_type: 'application/pdf' }]);
+
+    const response = await request(makeApp())
+      .post('/quizzes/50/questions')
+      .set('Authorization', `Bearer ${directorToken}`)
+      .send({ type: 'mcq', prompt: 'Q', position: 1, imageFileId: 400 });
+
+    expect(response.status).toBe(400);
+    expect(mockedQuery.mock.calls.some(([q]: [string]) => q.includes('INSERT INTO questions'))).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
 import { AuditService } from '../services/audit.service';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { guardExternalCatalog } from '../services/external-catalog.service';
 
 const router = Router();
@@ -74,13 +74,9 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO enrollments (tenant_id, user_id, course_id, progress_percent, enrolled_at)
+        `INSERT INTO enrollments (tenant_id, user_id, course_id, progress_percent, enrolled_at)
              VALUES (@tenantId, @userId, @courseId, 0, ${db.now()})
-             RETURNING id`
-          : `INSERT INTO enrollments (tenant_id, user_id, course_id, progress_percent, enrolled_at)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @userId, @courseId, 0, ${db.now()})`,
+             RETURNING id`,
         { tenantId, userId, courseId }
       );
 

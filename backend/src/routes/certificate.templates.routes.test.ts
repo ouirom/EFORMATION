@@ -98,7 +98,7 @@ describe('certificate templates CRUD', () => {
     expect(response.status).toBe(201);
     expect(response.body.data).toMatchObject({ id: 9, name: 'Standard', isDefault: true });
     expect(mockedExecute).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE certificate_templates SET is_default = 0'),
+      expect.stringContaining('UPDATE certificate_templates SET is_default = FALSE'),
       expect.any(Object)
     );
   });
@@ -150,7 +150,7 @@ describe('PUT /certificates/:id/revoke', () => {
 
     expect(response.status).toBe(200);
     expect(mockedExecute).toHaveBeenCalledWith(
-      expect.stringContaining('SET revoked_at = SYSUTCDATETIME()'),
+      expect.stringContaining("SET revoked_at = (now() at time zone 'utc')"),
       expect.objectContaining({ id: 4, revokedBy: 1 })
     );
   });

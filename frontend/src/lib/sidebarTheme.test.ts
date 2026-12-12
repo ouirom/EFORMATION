@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DARK_FOREGROUND, LIGHT_FOREGROUND, contrastRatio, isHexColor } from './externalTheme'
-import { MIN_ACTIVE_CONTRAST, sidebarActiveColors, sidebarContrast, sidebarThemeVars } from './sidebarTheme'
+import { MIN_ACTIVE_CONTRAST, sidebarActiveColors, sidebarContrast, sidebarThemeVars, staffPanelColor } from './sidebarTheme'
 
 describe('sidebarThemeVars', () => {
   it('puts white text on a dark sidebar and near-black text on a light one', () => {
@@ -54,5 +54,19 @@ describe('sidebarContrast', () => {
     expect(fallback.usesPrimary).toBe(false)
     // The neutral pill keeps its text readable.
     expect(fallback.active).toBeGreaterThanOrEqual(MIN_ACTIVE_CONTRAST)
+  })
+})
+
+describe('staffPanelColor', () => {
+  it('normalizes a stored color to upper-case #RRGGBB', () => {
+    expect(staffPanelColor('#0f172a')).toBe('#0F172A')
+  })
+
+  it('means the default look when unset or invalid', () => {
+    expect(staffPanelColor(null)).toBeNull()
+    expect(staffPanelColor(undefined)).toBeNull()
+    expect(staffPanelColor('')).toBeNull()
+    expect(staffPanelColor('navy')).toBeNull()
+    expect(staffPanelColor('#0F172')).toBeNull()
   })
 })

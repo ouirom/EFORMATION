@@ -7,16 +7,18 @@
         "Utilisez \"Mot de passe oublié ?\" si vous ne pouvez pas vous connecter.",
         "Les onglets « SSO » et « LDAP » permettent de vous connecter avec Microsoft, Google ou l'annuaire de votre entreprise, si votre organisation les a activés.",
         "Si la vérification en deux étapes est active, un code à 6 chiffres vous est envoyé par email après le mot de passe. Il est valable 10 minutes ; « Renvoyer le code » en envoie un nouveau et le précédent ne fonctionne plus.",
-        "Si votre organisation n'autorise qu'une seule session active, vous connecter sur un autre appareil déconnecte le premier, qui affiche un message l'expliquant. Si ce n'était pas vous, changez votre mot de passe.",
+        "Si votre organisation n'autorise qu'une seule session active, vous connecter sur un autre appareil déconnecte le premier, qui affiche un message l'expliquant. Si ce n'était pas vous, changez votre mot de passe. Un message s'affiche aussi après une déconnexion pour inactivité ou par un administrateur.",
+        "Si votre organisation impose de renouveler régulièrement le mot de passe et que le vôtre a expiré, vous devez en choisir un nouveau juste après la connexion.",
         "Vous êtes intervenant externe (consultant, prestataire, partenaire) ? Utilisez le lien « Accéder à l'espace externe » en bas de la page."
       ]
     },
     "register": {
       "title": "Créer un compte",
       "tips": [
-        "Renseignez vos informations pour créer votre compte apprenant.",
-        "Votre compte est créé avec le statut « en attente » : vous ne pourrez pas vous connecter tant qu'un responsable (n+1) ne l'aura pas activé.",
-        "Un responsable (superviseur/manager/directeur ou, à défaut, un administrateur) est automatiquement averti de votre demande."
+        "Renseignez vos nom, prénom et email, puis un mot de passe qui respecte les règles affichées (fixées par votre organisation).",
+        "Selon les réglages de votre organisation, votre compte est actif tout de suite, ou créé avec le statut « en attente » : vous ne pourrez alors pas vous connecter tant qu'un responsable (n+1) ne l'aura pas activé. Le message affiché après l'envoi vous l'indique.",
+        "Quand une validation est nécessaire, un responsable (superviseur/manager/directeur ou, à défaut, un administrateur) est automatiquement averti de votre demande.",
+        "Votre organisation peut fermer les inscriptions en libre-service (« Inscriptions fermées ») ou n'accepter que certaines adresses email : demandez alors à un administrateur de vous créer un compte."
       ]
     },
     "forgotPassword": {
@@ -29,25 +31,28 @@
     "resetPassword": {
       "title": "Réinitialiser le mot de passe",
       "tips": [
-        "Choisissez un nouveau mot de passe suffisamment robuste.",
-        "Le lien de réinitialisation n'est valable qu'une durée limitée."
+        "Choisissez un nouveau mot de passe qui respecte les règles affichées, puis confirmez-le.",
+        "Le lien de réinitialisation n'est valable qu'une durée limitée. S'il est invalide ou expiré, demandez-en un nouveau.",
+        "Si votre organisation impose de renouveler régulièrement le mot de passe, cette page s'ouvre aussi après la connexion quand le vôtre a expiré (« Mot de passe expiré ») : choisissez-en un nouveau pour continuer."
       ]
     },
     "dashboard": {
       "title": "Tableau de bord",
       "tips": [
         "Retrouvez en un coup d'œil votre progression, votre temps d'apprentissage et vos badges.",
-        "Le catalogue en bas de page liste vos formations en cours, obligatoires et recommandées.",
+        "La section des formations obligatoires montre votre avancement et signale les échéances proches ou dépassées.",
+        "Le catalogue en bas de page regroupe vos formations en cours, obligatoires, recommandées, terminées et favorites.",
         "Cliquez sur \"Continuer\" pour reprendre une formation là où vous vous êtes arrêté.",
-        "Le classement ne compare que les collaborateurs de l'organisation ; il n'est pas affiché aux intervenants externes."
+        "Le classement ne compare que les collaborateurs de l'organisation (toute l'organisation, votre direction ou votre service selon son réglage) ; il n'est pas affiché aux intervenants externes."
       ]
     },
     "courses": {
       "title": "Formations",
       "tips": [
         "Parcourez toutes les formations disponibles pour votre organisation.",
-        "Utilisez la recherche et les filtres pour trouver une formation par catégorie ou niveau.",
-        "Cliquez sur une formation pour voir son contenu détaillé et vous y inscrire."
+        "Les onglets « Catalogue », « Mes formations », « Obligatoires », « Recommandées » et « Terminées » trient les formations ; la recherche et les filtres trouvent une formation par catégorie ou niveau.",
+        "Cliquez sur une formation pour voir son contenu détaillé et vous y inscrire.",
+        "Intervenant externe : vous ne voyez que les formations ouvertes aux intervenants externes et celles qui vous sont attribuées."
       ]
     },
     "courseDetail": {
@@ -71,37 +76,40 @@
       "title": "Leçon",
       "tips": [
         "Le contenu de la leçon (vidéo, document ou lien) s'affiche dans cette page.",
-        "Marquez la leçon comme terminée pour faire progresser votre suivi.",
-        "Si la leçon comporte un quiz, il est accessible depuis cette page."
+        "Marquez la leçon comme terminée pour faire progresser votre suivi. Si un temps minimum est demandé, le bouton indique combien de minutes il vous reste à passer sur la leçon.",
+        "Si la leçon comporte un quiz, il se débloque une fois la leçon terminée ; le score requis est indiqué.",
+        "Les onglets « Ressources », « Mes notes » et « Commentaires » permettent de télécharger les documents, de prendre des notes personnelles et d'échanger avec les autres apprenants."
       ]
     },
     "lessonQuizzes": {
       "title": "Quiz de la leçon",
       "tips": [
-        "Retrouvez ici tous les quiz associés à cette leçon.",
-        "Le nombre de tentatives autorisées et la durée limite sont indiqués sur chaque quiz."
+        "Retrouvez ici tous les quiz associés à cette leçon, avec leur nombre de questions et le score requis pour les réussir.",
+        "« Passer le quiz » le lance. « Créer un quiz » en ajoute un, « Gérer » ouvre ses questions et la corbeille le supprime."
       ]
     },
     "quizCreate": {
       "title": "Créer un quiz",
       "tips": [
-        "Définissez le titre, le score de réussite et les paramètres du quiz (tentatives, durée, tirage aléatoire).",
-        "Vous pourrez ajouter les questions une fois le quiz créé."
+        "Définissez le titre, la description, les instructions, le score minimum de passage, la limite de temps (0 = illimitée), le nombre de questions tirées à chaque tentative et l'ordre aléatoire des questions.",
+        "Une fois le quiz créé, vous passez directement à la sélection de ses questions.",
+        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu (première image de la leçon)."
       ]
     },
     "quizTake": {
       "title": "Passer un quiz",
       "tips": [
-        "Répondez aux questions avant l'expiration du temps imparti si une limite est fixée.",
-        "Votre score et, selon la configuration, les bonnes réponses s'affichent après soumission.",
-        "Le nombre de tentatives restantes est indiqué en haut de la page."
+        "Avant de commencer, l'écran d'accueil indique le nombre de questions, la durée, le score minimum et les points. Le temps démarre quand vous cliquez sur « Commencer le quiz ».",
+        "Vous pouvez naviguer entre les questions. Le quiz se fait en une seule session : quitter la page avant de le terminer fait perdre les réponses non soumises.",
+        "Après soumission, votre score, le détail des réponses et les récompenses obtenues s'affichent. « Réessayer » relance le quiz, dans la limite du nombre de tentatives fixé."
       ]
     },
     "quizManageQuestions": {
       "title": "Gestion des questions du quiz",
       "tips": [
-        "Ajoutez, modifiez ou supprimez les questions du quiz depuis cette page.",
-        "Plusieurs types de questions sont proposés : QCM, Vrai/Faux, réponse courte, rédaction."
+        "« Ajouter des questions » ouvre le sélecteur : recherchez et cochez les questions disponibles pour les ajouter au quiz.",
+        "Réordonnez les questions avec les flèches ou retirez-en une du quiz. Les questions elles-mêmes (QCM, Vrai/Faux, réponse courte, rédaction) se créent depuis le contenu du cours.",
+        "Vous pouvez joindre une image à chaque question."
       ]
     },
     "badges": {
@@ -116,6 +124,7 @@
       "tips": [
         "Retrouvez tous vos certificats de réussite obtenus.",
         "Téléchargez-les au format PDF pour les partager ou les archiver.",
+        "« Partager » copie un lien de vérification : toute personne qui l'ouvre peut constater que le certificat est authentique, sans compte.",
         "Un certificat peut avoir une date d'expiration : vous serez averti avant qu'il n'expire pour vous inciter à repasser la formation."
       ]
     },
@@ -123,29 +132,32 @@
       "title": "Notifications",
       "tips": [
         "Retrouvez ici les rappels, messages et nouveautés qui vous concernent.",
-        "Cliquez sur une notification pour accéder directement à l'élément concerné."
+        "Cliquez sur une notification pour accéder directement à l'élément concerné.",
+        "L'onglet « Non lues » filtre les nouveautés ; « Tout marquer comme lu » les traite en une fois et « Préférences » ouvre le choix des canaux de réception."
       ]
     },
     "search": {
       "title": "Recherche",
       "tips": [
-        "Recherchez des formations, leçons, articles, quiz ou sessions live.",
-        "Utilisez les onglets pour filtrer les résultats par type.",
-        "La recherche rapide dans l'en-tête (loupe) donne un accès direct sans quitter votre page."
+        "Recherchez des formations, leçons, quiz, articles, badges ou sessions live ; les administrateurs, directeurs et managers trouvent aussi les utilisateurs.",
+        "Les onglets filtrent les résultats par type (formations, articles, sessions, utilisateurs) ; « Tout » affiche aussi les leçons, quiz et badges.",
+        "La recherche rapide dans l'en-tête (loupe) donne un accès direct sans quitter votre page.",
+        "Sans recherche en cours, vos recherches récentes s'affichent : cliquez sur l'une d'elles pour la relancer."
       ]
     },
     "chat": {
       "title": "Chat",
       "tips": [
         "Échangez en temps réel avec vos formateurs et collègues.",
-        "Sélectionnez une conversation dans la liste pour l'ouvrir."
+        "Sélectionnez une conversation dans la liste pour l'ouvrir, ou cliquez sur « Nouvelle conversation » et recherchez une personne pour en démarrer une."
       ]
     },
     "chatConversation": {
       "title": "Conversation",
       "tips": [
         "Envoyez des messages et des pièces jointes dans cette conversation.",
-        "Les messages sont synchronisés en temps réel entre tous les participants."
+        "Les messages sont synchronisés en temps réel entre tous les participants.",
+        "Répondez à un message précis avec « Répondre », insérez des émojis ou supprimez vos propres messages."
       ]
     },
     "live": {
@@ -181,10 +193,10 @@
     "profile": {
       "title": "Mon profil",
       "tips": [
-        "Modifiez vos informations personnelles et votre photo de profil.",
+        "Modifiez vos informations personnelles et votre photo de profil. « Mot de passe » permet de le changer et « Télécharger mes données » exporte vos données personnelles.",
         "Les préférences de notifications se gèrent depuis \"Paramètres\", accessible par le menu de votre avatar en haut à droite.",
         "Onglet « Sécurité » : « Appareils connectés » liste les navigateurs connectés à votre compte (appareil, IP, dernière activité). Déconnectez un appareil que vous ne reconnaissez pas, ou utilisez « Déconnecter tous les autres appareils ».",
-        "Si votre organisation la propose, activez ou désactivez la vérification en deux étapes : à chaque connexion par mot de passe, un code à 6 chiffres vous est envoyé par email. Quand elle est obligatoire, elle ne peut pas être désactivée.",
+        "Si votre organisation la propose, activez ou désactivez la vérification en deux étapes : à chaque connexion par mot de passe, un code à 6 chiffres vous est envoyé par email (l'activation se confirme avec un code reçu). Quand elle est obligatoire, elle ne peut pas être désactivée.",
         "Si votre organisation n'autorise qu'une seule session active, une nouvelle connexion sur un autre appareil déconnecte automatiquement celui-ci."
       ]
     },
@@ -199,14 +211,15 @@
       "title": "Assistant IA",
       "tips": [
         "Posez vos questions à l'assistant pour obtenir de l'aide sur vos formations.",
-        "L'assistant peut vous recommander du contenu adapté à votre progression."
+        "L'assistant peut vous recommander du contenu adapté à votre progression.",
+        "Les actions rapides « Résumer un cours », « Expliquer un concept » et « Préparer un quiz » lancent une demande courante ; choisissez aussi la langue des réponses."
       ]
     },
     "contentUpload": {
       "title": "Import de contenu",
       "tips": [
-        "Téléversez des documents, vidéos ou autres ressources pédagogiques.",
-        "Les formats et la taille maximale acceptés sont indiqués lors de l'import."
+        "Choisissez la leçon, le type de contenu (PDF, document Word, image, vidéo MP4 ou texte), un titre et une description, puis ajoutez vos fichiers.",
+        "Les fichiers déjà déposés pour la leçon s'affichent en dessous : téléchargez-les ou supprimez-les."
       ]
     },
     "myTeam": {
@@ -242,7 +255,7 @@
       "title": "Analytics",
       "tips": [
         "Suivez les indicateurs clés : utilisateurs actifs, formations suivies, taux de complétion.",
-        "Utilisez le sélecteur de période pour ajuster la plage d'analyse.",
+        "Utilisez le sélecteur de période pour ajuster la plage d'analyse, et « Exporter » pour télécharger les indicateurs en CSV.",
         "L'onglet \"Abandon par leçon\" montre, pour un cours donné, le pourcentage d'apprenants qui atteignent chaque leçon — utile pour repérer où ils décrochent.",
         "Les indicateurs, classements et graphiques portent sur les collaborateurs uniquement : les intervenants externes ont leurs propres chiffres dans Intervenants externes et leurs rapports dédiés."
       ]
@@ -256,7 +269,7 @@
         "Le bouton \"Importer\" crée plusieurs comptes en une fois depuis un fichier CSV ou Excel (colonnes : email, displayName, role, et les codes d'entreprise/direction/service en option). Pour un modèle Excel pré-rempli, utilisez la page \"Import de données\".",
         "Un director/manager ne voit et ne gère que les utilisateurs de niveau hiérarchique inférieur au sien, rattachés à sa direction/service — jamais ses pairs ou ses supérieurs.",
         "Pour un agent, le champ \"Superviseur direct\" lui attribue un superviseur précis : ce superviseur ne verra que les agents qui lui sont explicitement assignés dans \"Mon équipe\", pas tout le service.",
-        "Externe et stagiaire sont des types d'utilisateur avec exactement les mêmes droits qu'agent — ils permettent seulement de distinguer les prestataires externes et les stagiaires des employés dans les listes et rapports.",
+        "Stagiaire est un type d'utilisateur avec exactement les mêmes droits qu'agent : il sert seulement à distinguer les stagiaires dans les listes et rapports. Le rôle « Externe » est réservé aux intervenants extérieurs à l'organisation, qui ne voient que les formations qui leur sont ouvertes ou attribuées.",
         "Statut : \"En attente\" (inscription en libre-service pas encore activée), \"Actif\", \"Suspendu\" (par un admin, ou automatiquement pour inactivité) et \"Désactivé\". Le menu d'actions de chaque ligne permet d'activer, suspendre, réactiver ou désactiver un compte.",
         "La carte \"Suspension automatique pour inactivité\" (admin uniquement) définit, par type de compte, au bout de combien de jours sans connexion un compte actif est automatiquement suspendu.",
         "Un compte bloqué après trop de mots de passe erronés porte le badge « Verrouillé » : son menu d'actions propose « Déverrouiller ». « Forcer la déconnexion » ferme immédiatement toutes ses sessions, sur tous ses appareils, et invalide ses liens de réinitialisation de mot de passe en cours.",
@@ -270,7 +283,9 @@
         "Publiez ou dépubliez une formation, et modifiez son statut directement dans le formulaire d'édition.",
         "Utilisez \"Gérer le contenu\" pour ajouter modules, leçons et quiz.",
         "Le menu d'actions permet aussi de dupliquer ou supprimer une formation.",
-        "« Visible par les intervenants externes » (formulaire d'édition) ouvre la formation aux intervenants externes ; un badge « Externes » la signale dans la liste. Par défaut, les externes ne voient aucune formation, sauf celles où ils sont déjà inscrits ou qui leur sont attribuées."
+        "« Portée d'audience » limite qui peut voir et suivre la formation : « Général » (toute l'organisation), ou une entreprise, filiale, direction, service ou un rôle.",
+        "« Visible par les intervenants externes » (formulaire d'édition) ouvre la formation aux intervenants externes ; un badge « Externes » la signale dans la liste. Par défaut, les externes ne voient aucune formation, sauf celles où ils sont déjà inscrits ou qui leur sont attribuées.",
+        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu (première image de la leçon)."
       ]
     },
     "adminCourseEdit": {
@@ -278,25 +293,29 @@
       "tips": [
         "Organisez le cours en modules, chacun contenant plusieurs leçons.",
         "Pour une leçon vidéo, choisissez entre un lien externe (YouTube, Vimeo...) et l'upload d'un fichier vidéo local (MP4 ou WebM, 100 Mo maximum).",
+        "Chaque leçon peut être obligatoire, afficher une vérification de présence (« êtes-vous toujours là ? ») à un pourcentage de sa durée, remettre à zéro le temps passé à la réouverture ou autoriser le téléchargement de son document.",
         "Ajoutez des quiz à une leçon et gérez leurs questions depuis cette page.",
-        "L'onglet \"Paramètres\" renvoie vers la gestion des informations générales du cours."
+        "L'onglet \"Paramètres\" renvoie vers la gestion des informations générales du cours.",
+        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu (première image de la leçon).",
+        "Vous pouvez joindre une image à chaque question."
       ]
     },
     "adminAssignments": {
       "title": "Attributions",
       "tips": [
-        "Attribuez des formations obligatoires ou recommandées à des utilisateurs, services ou directions.",
-        "Vous pouvez aussi attribuer une formation à une équipe (page \"Équipes\") : tous ses membres en héritent automatiquement, qu'il s'agisse d'utilisateurs, d'entreprises, de directions ou de services.",
+        "Choisissez une formation puis « Attribuer » : le cours entier ou une seule leçon, en obligatoire ou recommandé, à des utilisateurs, une entreprise, une filiale, une direction, un service ou une équipe.",
+        "Vous pouvez aussi attribuer une formation à une équipe (page \"Équipes\") : tous ses membres en héritent automatiquement, qu'il s'agisse d'utilisateurs, d'entreprises, de filiales, de directions ou de services.",
         "Définissez une date d'échéance pour les formations obligatoires.",
-        "Des relances automatiques sont envoyées à l'apprenant avant et après l'échéance ; si la formation reste en retard, son manager est prévenu (pour un intervenant externe, ce sont les administrateurs).",
-        "Cible « Entité partenaire » : la formation est attribuée à tous les intervenants externes actifs de l'entité, y compris ceux qui la rejoindront plus tard, et leur devient accessible même si elle n'est pas « Visible par les intervenants externes »."
+        "Des relances automatiques sont envoyées à l'apprenant avant et après l'échéance ; si la formation reste en retard, son manager est prévenu (pour un intervenant externe, le référent de son entité partenaire ou, à défaut, les administrateurs).",
+        "Cible « Entité partenaire » : la formation est attribuée à tous les intervenants externes actifs de l'entité, y compris ceux qui la rejoindront plus tard, et leur devient accessible même si elle n'est pas « Visible par les intervenants externes ».",
+        "Onglet « Catégories » : créez, renommez ou supprimez les catégories proposées dans le formulaire des cours ; une catégorie encore utilisée par des cours ne peut pas être supprimée."
       ]
     },
     "adminTeams": {
       "title": "Équipes",
       "tips": [
         "Créez une équipe avec \"Nouvelle équipe\" : nom, description, puis ajoutez ses membres.",
-        "Une équipe peut regrouper des utilisateurs, mais aussi des entreprises, directions ou services entiers.",
+        "Une équipe peut regrouper des utilisateurs, mais aussi des entreprises, filiales, directions ou services entiers ; elle reste à jour automatiquement (ajouter un service inclut ses futurs arrivants).",
         "Utilisez ensuite la page \"Attributions\" pour attribuer une formation directement à l'équipe : tous ses membres en héritent automatiquement."
       ]
     },
@@ -311,8 +330,9 @@
       "title": "Certificats (administration)",
       "tips": [
         "Suivez les certificats délivrés aux apprenants, leur statut (valide/révoqué) et leur date d'expiration.",
-        "Onglet \"Templates\" : créez des modèles de certificat en HTML, avec les variables {userName}, {courseName}, {date} et {certificateNumber}. Un seul modèle peut être \"par défaut\" par organisation.",
+        "Onglet \"Templates\" : créez des modèles de certificat en HTML (format A4 paysage), avec les variables {userName}, {courseName}, {date} et {certificateNumber}. Un seul modèle peut être \"par défaut\" par organisation.",
         "Utilisez \"Aperçu\" pour visualiser un modèle avec des données d'exemple avant de l'utiliser.",
+        "Onglet « Filigranes » : ajoutez une image (de préférence au format 4:3) ; le filigrane par défaut apparaît discrètement en fond des certificats générés ensuite.",
         "Révoquez un certificat délivré par erreur ou devenu invalide depuis la liste des certificats."
       ]
     },
@@ -330,7 +350,8 @@
       "title": "Notifications (administration)",
       "tips": [
         "Envoyez une notification via \"Envoyer une notification\" : choisissez le canal (application, email, SMS, WhatsApp, push) et les destinataires (tous les utilisateurs, un utilisateur précis, ou tout un rôle).",
-        "La liste ci-dessous affiche l'historique des notifications envoyées dans votre organisation, avec leur statut lu/non lu par destinataire."
+        "La liste ci-dessous affiche l'historique des notifications envoyées dans votre organisation, avec leur statut lu/non lu par destinataire.",
+        "Si les notifications sont désactivées pour votre organisation (Organisation), un bandeau le signale : aucun envoi n'est possible et les rappels automatiques sont suspendus, mais les emails de compte et de sécurité partent toujours."
       ]
     },
     "adminEmailQueue": {
@@ -343,8 +364,8 @@
     "adminBlog": {
       "title": "Blog (administration)",
       "tips": [
-        "Rédigez, publiez ou archivez des articles pour votre organisation.",
-        "Gérez les catégories et modérez les commentaires."
+        "Rédigez des articles (titre, contenu, catégorie, tags) et choisissez leur statut : brouillon ou publié. Une catégorie ou un tag manquant se crée directement depuis le formulaire.",
+        "Recherchez et filtrez les articles par statut ; les commentaires se modèrent depuis la page de chaque article."
       ]
     },
     "adminReports": {
@@ -363,7 +384,9 @@
       "title": "Organisation",
       "tips": [
         "Les onglets regroupent les réglages : Général, Plateforme (modules, langue et fuseau horaire), Accès & sécurité, Apprentissage, Intervenants externes, Structure, Intégrations, Conformité et Historique. Chaque réglage affiche sa valeur par défaut (« Rétablir » pour y revenir) ; pensez à « Enregistrer ».",
-        "Général : « Modifier » change le nom, les coordonnées, le logo et les couleurs de l'organisation, repris sur la page de connexion. Vous y choisissez aussi la couleur du menu latéral, avec un aperçu et une alerte si le texte devient peu lisible, ainsi que les couleurs de l'espace intervenants externes.",
+        "Général : « Modifier » change le nom, les coordonnées et le logo de l'organisation, repris sur la page de connexion, ainsi que les couleurs principale et secondaire. La carte « Personnalisation » résume ces choix avec un aperçu.",
+        "« Couleur du menu et des panneaux » (dans « Modifier ») : couleur du menu latéral, de la barre du haut et du panneau gauche de la page de connexion des collaborateurs ; le logo reste sur sa carte blanche et le contenu des pages ne change pas. Un aperçu, des couleurs rapides et des alertes de lisibilité vous guident ; « Rétablir la couleur par défaut » revient à l'apparence d'origine.",
+        "« Espace intervenants externes » (dans « Modifier ») : couleur d'accent et couleur du menu et des panneaux de leur espace et de leurs pages de connexion et d'inscription, avec aperçu et alertes de lisibilité. Les intervenants externes gardent ces couleurs, pas celle du menu des collaborateurs.",
         "Accès & sécurité : règles des mots de passe (longueur, complexité, renouvellement), verrouillage après plusieurs échecs, déconnexion après inactivité, durée maximale de connexion et une seule session active par utilisateur, validation des nouveaux inscrits et domaines email autorisés.",
         "Protection de la connexion : vérification en deux étapes par code email (désactivée, au choix de chacun ou obligatoire) et alerte par email lors d'une connexion depuis un nouvel appareil, avec un lien « Ce n'était pas moi » qui ferme toutes les sessions du compte.",
         "Apprentissage : score de réussite et tentatives par défaut des quiz, rappels et relances des formations attribuées, rappels d'expiration des certificats, badges, points d'expérience et classement. Conformité : conservation du journal d'activité, anonymisation des comptes supprimés, politique de confidentialité, contact DPO et mentions légales.",
@@ -394,8 +417,9 @@
     "adminEmailSettings": {
       "title": "Paramètres email",
       "tips": [
-        "Configurez le serveur d'envoi et les modèles d'emails transactionnels.",
-        "Testez l'envoi pour vérifier votre configuration."
+        "Configurez le serveur SMTP (serveur, port, connexion sécurisée, identifiants, email et nom d'expéditeur) utilisé pour les notifications, les mots de passe oubliés et les alertes.",
+        "« Activer l'envoi d'emails » : décoché, aucune notification email n'est envoyée.",
+        "« Envoyer un test » vérifie votre configuration en envoyant un email de test."
       ]
     },
     "adminLiveKitSettings": {
@@ -417,8 +441,9 @@
     "adminLogs": {
       "title": "Journaux d'audit",
       "tips": [
-        "Consultez l'historique des actions sensibles effectuées sur la plateforme.",
-        "Filtrez par utilisateur, type d'action ou période pour vos besoins de conformité."
+        "Onglet « Connexions » : connexions (locales, SSO, annuaire), échecs, déconnexions, inscriptions et changements de mot de passe. Onglet « Traitement » : créations, modifications et suppressions de formations, quiz, utilisateurs et attributions.",
+        "Onglet « Formations » : pour chaque utilisateur et formation, le temps total passé, la progression, le nombre de reprises et le dernier accès.",
+        "Filtrez par utilisateur, action, formation ou période, puis « Exporter en CSV » pour vos besoins de conformité. Le détail des connexions (IP, appareils, IP suspectes) est sur la page Connexions, réservée aux administrateurs."
       ]
     },
     "fallback": {
@@ -441,7 +466,7 @@
         "« Entités partenaires » : les cabinets, prestataires, partenaires et organismes de formation d'où viennent les intervenants. Créez ou modifiez une entité (type, contact, référence du contrat, notes) ; le nombre d'intervenants actifs, en attente et expirés s'affiche pour chacune, et « Détails » montre ses intervenants, leur progression et leurs certificats.",
         "Seul le nom des entités actives apparaît dans le formulaire de demande d'accès. Désactiver une entité désactive aussi tous ses intervenants (actifs, invités, en attente) et ferme leurs sessions, après confirmation indiquant leur nombre ; la réactiver ne réactive pas les personnes, qui se réactivent une par une.",
         "En haut de page, les chiffres clés des intervenants externes : demandes en attente, invitations, actifs (et accès arrivant à échéance), expirés / désactivés, entités partenaires actives, formations terminées et certificats obtenus depuis le 1er du mois. Ils sont distincts des statistiques des collaborateurs (Analytics, Rapports, Mon équipe), qui ne comptent plus les externes.",
-        "Référent interne : dans le formulaire d'une entité partenaire, choisissez (recherche par nom ou email) un administrateur, directeur, manager ou superviseur. Il gère les intervenants de cette entité depuis « Mon espace > Intervenants externes » : valider ou refuser leurs demandes, les inviter, prolonger leur accès (au plus la durée par défaut de l'organisation à partir d'aujourd'hui), les désactiver, les réactiver, forcer leur déconnexion, voir leur progression et leurs certificats. Il ne crée ni ne modifie d'entité et ne traite pas les demandes proposant une nouvelle entité. Ses actions sont tracées dans le journal d'activité. Le nouveau référent est prévenu (notification et email) dès qu'il est nommé ; l'ancien reçoit une notification lui indiquant qu'il n'est plus référent.",
+        "Référent interne : dans le formulaire d'une entité partenaire, choisissez (recherche par nom ou email) un administrateur, directeur, manager ou superviseur. Il gère les intervenants de cette entité depuis « Espace utilisateur > Intervenants externes » : valider ou refuser leurs demandes, les inviter, prolonger leur accès (au plus la durée par défaut de l'organisation à partir d'aujourd'hui), les désactiver, les réactiver, forcer leur déconnexion, voir leur progression et leurs certificats. Il ne crée ni ne modifie d'entité et ne traite pas les demandes proposant une nouvelle entité. Ses actions sont tracées dans le journal d'activité. Le nouveau référent est prévenu (notification et email) dès qu'il est nommé ; l'ancien reçoit une notification lui indiquant qu'il n'est plus référent.",
         "Notifications : les nouvelles demandes d'accès, le récapitulatif quotidien des fins d'accès et les formations obligatoires en retard d'un intervenant vont au référent de son entité ; sans référent (ou pour une demande proposant une nouvelle entité), aux administrateurs."
       ]
     },
@@ -500,6 +525,29 @@
         "Pour l'annuaire, « Tester la connexion » vérifie le serveur et le compte de service avec les valeurs saisies.",
         "Le badge de chaque mode indique s'il utilise votre configuration (« Actif »), celle de la plateforme par défaut (« Plateforme (par défaut) ») ou aucune (« Inactif »).",
         "À la première connexion, un compte apprenant est créé dans votre organisation (dans la limite des domaines email autorisés). Les connexions Microsoft / Google ne demandent pas le code de vérification en deux étapes."
+      ]
+    },
+    "ssoCallback": {
+      "title": "Connexion Microsoft / Google",
+      "tips": [
+        "Cette page s'affiche brièvement au retour de Microsoft ou Google, le temps de finaliser votre connexion.",
+        "En cas d'échec, le motif s'affiche (session de connexion expirée, compte d'une autre organisation, adresse email hors des domaines autorisés, mode de connexion non configuré) : cliquez sur « Retour à la connexion » pour réessayer, ou contactez votre administrateur."
+      ]
+    },
+    "verifyCertificate": {
+      "title": "Vérification d'un certificat",
+      "tips": [
+        "Cette page publique confirme qu'un certificat est authentique, à partir du lien de vérification partagé par son titulaire. Aucun compte n'est nécessaire.",
+        "Pour un certificat authentique, elle affiche le titulaire, la formation, la date de délivrance, l'organisation émettrice et le numéro de série.",
+        "« Certificat introuvable » : aucun certificat ne correspond à ce numéro de série. Vérifiez que le lien est complet ou contactez l'émetteur."
+      ]
+    },
+    "legal": {
+      "title": "Mentions légales",
+      "tips": [
+        "Cette page affiche les mentions légales de votre organisation, telles que renseignées par ses administrateurs.",
+        "Selon ce que l'organisation a renseigné, vous y trouvez aussi le lien vers sa politique de confidentialité et l'adresse du contact pour la protection des données.",
+        "Elle est accessible sans être connecté, et depuis le menu de votre avatar (« Mentions légales & confidentialité ») une fois connecté."
       ]
     }
   }

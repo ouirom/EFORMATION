@@ -1,5 +1,5 @@
 import { DatabaseService } from './database.service';
-import { IS_PG } from '../database/db-helpers';
+
 import { BadRequestError, ConflictError, NotFoundError } from '../middleware/error.middleware';
 import { slugify } from '../utils/slugify';
 
@@ -147,9 +147,7 @@ export class CategoryService {
     }
 
     await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? 'INSERT INTO categories (tenant_id, code, name) VALUES (@tenantId, @code, @name) RETURNING id'
-        : 'INSERT INTO categories (tenant_id, code, name) OUTPUT INSERTED.id VALUES (@tenantId, @code, @name)',
+      'INSERT INTO categories (tenant_id, code, name) VALUES (@tenantId, @code, @name) RETURNING id',
       { tenantId, code, name }
     );
 

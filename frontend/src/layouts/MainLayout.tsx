@@ -118,8 +118,9 @@ export default function MainLayout() {
     { asPrimary: true }
   )
 
-  // Side menu color chosen in Personnalisation (staff only; null = default look,
-  // which follows light/dark mode). Sets the --sb-* variables used below.
+  // "Menu and panels" color chosen in Personnalisation (staff only; null = default
+  // look, which follows light/dark mode). Sets the --sb-* variables used below by
+  // the side menu and the top bars (desktop and mobile).
   const customSidebar = !!useSidebarTheme(isExternal ? null : organization?.sidebarColor, organization?.primaryColor)
 
   const { idleLimitOverrideMs } = useSessionTimeoutContext()
@@ -158,10 +159,17 @@ export default function MainLayout() {
     <div className="min-h-screen bg-background">
       <SessionTimeoutDialog open={isWarning} secondsLeft={secondsLeft} onStayActive={stayActive} />
       {/* Mobile Header */}
-      <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-background px-4 md:hidden">
+      <header
+        className={cn(
+          "sticky top-0 z-40 flex h-16 items-center gap-4 border-b px-4 md:hidden",
+          customSidebar ? CUSTOM_HEADER_CLASS : "bg-background"
+        )}
+        data-testid="mobile-header"
+      >
         <Button
           variant="ghost"
           size="icon"
+          className={cn(customSidebar && CUSTOM_GHOST_CLASS)}
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         >
           <Menu className="h-5 w-5" />
@@ -312,20 +320,30 @@ export default function MainLayout() {
         {isExternal && <ExternalRibbon company={user?.externalCompany} />}
 
         {/* Desktop Header */}
-        <header className="sticky top-0 z-30 hidden md:flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-6">
+        <header
+          className={cn(
+            "sticky top-0 z-30 hidden md:flex h-16 items-center gap-4 border-b px-6",
+            customSidebar
+              ? CUSTOM_HEADER_CLASS
+              : "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+          )}
+          data-testid="desktop-header"
+        >
           {/* Search */}
-          <div className="flex-1 max-w-md" data-tour="search">
+          <div className="flex-1 max-w-md text-foreground" data-tour="search">
             <QuickSearch />
           </div>
 
           {/* Right Section */}
           <div className="flex items-center gap-4">
-            <LanguageSwitcher />
+            {/* text-foreground: the field keeps its own background on a colored bar. */}
+            <LanguageSwitcher className="w-[110px] text-foreground" />
 
             {/* Contextual help for the current page (F1 also opens it) */}
             <Button
               variant="ghost"
               size="icon"
+              className={cn(customSidebar && CUSTOM_GHOST_CLASS)}
               onClick={() => openGlobalHelp()}
               title={t('header.helpTooltip')}
             >
@@ -336,6 +354,7 @@ export default function MainLayout() {
             <Button
               variant="ghost"
               size="icon"
+              className={cn(customSidebar && CUSTOM_GHOST_CLASS)}
               onClick={() => setTourOpen(true)}
               title={t('header.tourTooltip')}
             >
@@ -344,7 +363,7 @@ export default function MainLayout() {
 
             {/* Notifications */}
             <Link to="/notifications">
-              <Button variant="ghost" size="icon" className="relative" data-tour="notifications">
+              <Button variant="ghost" size="icon" className={cn("relative", customSidebar && CUSTOM_GHOST_CLASS)} data-tour="notifications">
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
                   <Badge className="absolute -top-1 -right-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-[10px]">
@@ -395,6 +414,9 @@ const EXTERNAL_ACTIVE_NAV_CLASS =
 const CUSTOM_SIDEBAR_CLASS = 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
 const CUSTOM_GHOST_CLASS =
   'text-[color:var(--sb-fg)] hover:bg-[color:var(--sb-hover)] hover:text-[color:var(--sb-fg)]'
+// Same color on the top bars; the search box and language picker keep their own
+// field background, so they stay readable whatever the color.
+const CUSTOM_HEADER_CLASS = 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
 const CUSTOM_ACTIVE_NAV_CLASS =
   'bg-[color:var(--sb-active-bg)] text-[color:var(--sb-active-fg)] hover:bg-[color:var(--sb-active-hover)] hover:text-[color:var(--sb-active-fg)]'
 

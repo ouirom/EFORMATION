@@ -288,3 +288,23 @@ describe('GET /attempts/user/:userId scoping', () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe('GET /attempts/:id (results)', () => {
+  it('returns imageFileId on each answered question', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      if (query.includes('FROM attempts a')) {
+        return Promise.resolve([{ id: 900, status: 'graded', quiz_title: 'Quiz', passing_score: 70 }]);
+      }
+      if (query.includes('FROM answers a')) {
+        return Promise.resolve([{ id: 1, question_id: 1, prompt: 'Q1', type: 'mcq', image_file_id: 400 }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp()).get('/attempts/900').set('Authorization', `Bearer ${agentToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.answers[0]).toMatchObject({ image_file_id: 400, imageFileId: 400 });
+  });
+});

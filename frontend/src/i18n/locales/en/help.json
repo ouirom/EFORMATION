@@ -7,16 +7,18 @@
         "Use \"Forgot password?\" if you can't sign in.",
         "The \"SSO\" and \"LDAP\" tabs let you sign in with Microsoft, Google or your company directory, if your organization has enabled them.",
         "If two-step verification is on, a 6-digit code is emailed to you after your password. It is valid for 10 minutes; \"Resend code\" sends a new one and the previous one stops working.",
-        "If your organization allows only one active session, signing in on another device signs out the first one, which shows a message explaining why. If it wasn't you, change your password.",
+        "If your organization allows only one active session, signing in on another device signs out the first one, which shows a message explaining why. If it wasn't you, change your password. A message is also shown after a sign-out for inactivity or by an administrator.",
+        "If your organization requires regular password renewal and yours has expired, you must choose a new one right after signing in.",
         "External participant (consultant, contractor, partner)? Use the \"Go to the external area\" link at the bottom of the page."
       ]
     },
     "register": {
       "title": "Create an account",
       "tips": [
-        "Enter your information to create your learner account.",
-        "Your account is created with \"pending\" status: you won't be able to sign in until a manager (your direct supervisor) activates it.",
-        "A manager (supervisor/manager/director, or an admin if none is set) is automatically notified of your request."
+        "Enter your first and last name and email, then a password that follows the rules shown (set by your organization).",
+        "Depending on your organization's settings, your account is active right away, or created with \"pending\" status: you then won't be able to sign in until a manager (your direct supervisor) activates it. The message shown after submitting tells you which.",
+        "When approval is required, a manager (supervisor/manager/director, or an admin if none is set) is automatically notified of your request.",
+        "Your organization may close self-service sign-up (\"Sign-ups are closed\") or accept only some email addresses: ask an administrator to create your account instead."
       ]
     },
     "forgotPassword": {
@@ -29,25 +31,28 @@
     "resetPassword": {
       "title": "Reset password",
       "tips": [
-        "Choose a new, sufficiently strong password.",
-        "The reset link is only valid for a limited time."
+        "Choose a new password that follows the rules shown, then confirm it.",
+        "The reset link is only valid for a limited time. If it is invalid or expired, request a new one.",
+        "If your organization requires regular password renewal, this page also opens after sign-in when yours has expired (\"Password expired\"): choose a new one to continue."
       ]
     },
     "dashboard": {
       "title": "Dashboard",
       "tips": [
         "See your progress, learning time, and badges at a glance.",
-        "The catalog at the bottom of the page lists your in-progress, mandatory, and recommended courses.",
+        "The mandatory courses section shows your progress and flags due dates that are near or past.",
+        "The catalog at the bottom of the page groups your in-progress, mandatory, recommended, completed and favorite courses.",
         "Click \"Continue\" to resume a course where you left off.",
-        "The leaderboard only compares the organization's staff; it is not shown to external participants."
+        "The leaderboard only compares the organization's staff (the whole organization, your division or your department, depending on its setting); it is not shown to external participants."
       ]
     },
     "courses": {
       "title": "Courses",
       "tips": [
         "Browse all courses available for your organization.",
-        "Use search and filters to find a course by category or level.",
-        "Click a course to see its detailed content and enroll."
+        "The \"Catalog\", \"My courses\", \"Mandatory\", \"Recommended\" and \"Completed\" tabs sort the courses; search and filters find a course by category or level.",
+        "Click a course to see its detailed content and enroll.",
+        "External participant: you only see the courses open to external participants and those assigned to you."
       ]
     },
     "courseDetail": {
@@ -71,37 +76,40 @@
       "title": "Lesson",
       "tips": [
         "The lesson content (video, document, or link) is displayed on this page.",
-        "Mark the lesson as complete to advance your tracking.",
-        "If the lesson includes a quiz, it's accessible from this page."
+        "Mark the lesson as complete to advance your tracking. If a minimum time is required, the button shows how many minutes you still need to spend on the lesson.",
+        "If the lesson includes a quiz, it unlocks once the lesson is complete; the required score is shown.",
+        "The \"Resources\", \"My notes\" and \"Comments\" tabs let you download documents, take personal notes and talk with other learners."
       ]
     },
     "lessonQuizzes": {
       "title": "Lesson quizzes",
       "tips": [
-        "Find all quizzes associated with this lesson here.",
-        "The allowed number of attempts and time limit are shown on each quiz."
+        "Find all quizzes associated with this lesson here, with their number of questions and the score required to pass.",
+        "\"Take the quiz\" starts it. \"Create a quiz\" adds one, \"Manage\" opens its questions and the trash icon deletes it."
       ]
     },
     "quizCreate": {
       "title": "Create a quiz",
       "tips": [
-        "Set the title, passing score, and quiz settings (attempts, duration, random draw).",
-        "You'll be able to add questions once the quiz is created."
+        "Set the title, description, instructions, minimum passing score, time limit (0 = unlimited), number of questions drawn per attempt and random question order.",
+        "Once the quiz is created, you go straight to selecting its questions.",
+        "Add a cover image; without one, it is picked automatically from the content (the first image of the lesson)."
       ]
     },
     "quizTake": {
       "title": "Take a quiz",
       "tips": [
-        "Answer the questions before the time limit expires, if one is set.",
-        "Your score and, depending on the configuration, the correct answers are shown after submission.",
-        "The number of remaining attempts is shown at the top of the page."
+        "Before you start, the welcome screen shows the number of questions, duration, minimum score and points. The timer starts when you click \"Start quiz\".",
+        "You can move between questions. The quiz is done in a single session: leaving the page before finishing loses your unsubmitted answers.",
+        "After submitting, your score, the answer details and any rewards earned are shown. \"Retry\" restarts the quiz, within the set number of attempts."
       ]
     },
     "quizManageQuestions": {
       "title": "Manage quiz questions",
       "tips": [
-        "Add, edit, or delete the quiz's questions from this page.",
-        "Several question types are available: MCQ, True/False, short answer, essay."
+        "\"Add questions\" opens the selector: search and tick the available questions to add them to the quiz.",
+        "Reorder the questions with the arrows or remove one from the quiz. The questions themselves (MCQ, True/False, short answer, essay) are created from the course content.",
+        "You can attach an image to each question."
       ]
     },
     "badges": {
@@ -116,6 +124,7 @@
       "tips": [
         "Find all your earned certificates of completion here.",
         "Download them as PDFs to share or archive them.",
+        "\"Share\" copies a verification link: anyone who opens it can see the certificate is genuine, without an account.",
         "A certificate may have an expiration date: you'll be notified before it expires, prompting you to retake the course."
       ]
     },
@@ -123,29 +132,32 @@
       "title": "Notifications",
       "tips": [
         "Find reminders, messages, and news relevant to you here.",
-        "Click a notification to go directly to the related item."
+        "Click a notification to go directly to the related item.",
+        "The \"Unread\" tab filters new items; \"Mark all as read\" clears them at once and \"Preferences\" opens the choice of delivery channels."
       ]
     },
     "search": {
       "title": "Search",
       "tips": [
-        "Search for courses, lessons, articles, quizzes, or live sessions.",
-        "Use the tabs to filter results by type.",
-        "The quick search in the header (magnifying glass) gives direct access without leaving your current page."
+        "Search for courses, lessons, quizzes, articles, badges or live sessions; administrators, directors and managers also find users.",
+        "The tabs filter results by type (courses, articles, sessions, users); \"All\" also shows lessons, quizzes and badges.",
+        "The quick search in the header (magnifying glass) gives direct access without leaving your current page.",
+        "When no search is running, your recent searches are shown: click one to run it again."
       ]
     },
     "chat": {
       "title": "Chat",
       "tips": [
         "Chat in real time with your instructors and colleagues.",
-        "Select a conversation from the list to open it."
+        "Select a conversation from the list to open it, or click \"New conversation\" and search for a person to start one."
       ]
     },
     "chatConversation": {
       "title": "Conversation",
       "tips": [
         "Send messages and attachments in this conversation.",
-        "Messages are synced in real time across all participants."
+        "Messages are synced in real time across all participants.",
+        "Answer a specific message with \"Reply\", insert emojis or delete your own messages."
       ]
     },
     "live": {
@@ -181,10 +193,10 @@
     "profile": {
       "title": "My profile",
       "tips": [
-        "Edit your personal information and profile picture.",
+        "Edit your personal information and profile picture. \"Password\" lets you change it and \"Download my data\" exports your personal data.",
         "Notification preferences are managed from \"Settings\", accessible via your avatar menu in the top right.",
         "\"Security\" tab: \"Signed-in devices\" lists the browsers signed in to your account (device, IP, last activity). Sign out a device you don't recognize, or use \"Sign out all other devices\".",
-        "If your organization offers it, turn two-step verification on or off: at each password sign-in, a 6-digit code is emailed to you. When it is mandatory, it can't be turned off.",
+        "If your organization offers it, turn two-step verification on or off: at each password sign-in, a 6-digit code is emailed to you (turning it on is confirmed with a code you receive). When it is mandatory, it can't be turned off.",
         "If your organization allows only one active session, signing in on another device automatically signs out this one."
       ]
     },
@@ -199,14 +211,15 @@
       "title": "AI Assistant",
       "tips": [
         "Ask the assistant your questions to get help with your courses.",
-        "The assistant can recommend content tailored to your progress."
+        "The assistant can recommend content tailored to your progress.",
+        "The quick actions \"Summarize a course\", \"Explain a concept\" and \"Prepare a quiz\" start a common request; you can also choose the answer language."
       ]
     },
     "contentUpload": {
       "title": "Content import",
       "tips": [
-        "Upload documents, videos, or other educational resources.",
-        "The accepted formats and maximum size are shown during import."
+        "Choose the lesson, the content type (PDF, Word document, image, MP4 video or text), a title and a description, then add your files.",
+        "Files already uploaded for the lesson are listed below: download or delete them."
       ]
     },
     "myTeam": {
@@ -242,7 +255,7 @@
       "title": "Analytics",
       "tips": [
         "Track key metrics: active users, courses taken, completion rate.",
-        "Use the period selector to adjust the analysis range.",
+        "Use the period selector to adjust the analysis range, and \"Export\" to download the metrics as CSV.",
         "The \"Lesson drop-off\" tab shows, for a given course, the percentage of learners who reach each lesson — useful for spotting where they drop off.",
         "Indicators, rankings and charts cover the staff only: external participants have their own figures in External participants and their dedicated reports."
       ]
@@ -256,7 +269,7 @@
         "The \"Import\" button creates multiple accounts at once from a CSV or Excel file (columns: email, displayName, role, and company/division/department codes optionally). For a pre-filled Excel template, use the \"Data import\" page.",
         "A director/manager only sees and manages users at a hierarchy level below theirs, attached to their division/department — never their peers or superiors.",
         "For an agent, the \"Direct supervisor\" field assigns them a specific supervisor: that supervisor will only see agents explicitly assigned to them in \"My Team\", not the whole department.",
-        "External and Intern are user types with exactly the same permissions as Agent — they only allow distinguishing external contractors and interns from employees in lists and reports.",
+        "Intern is a user type with exactly the same permissions as Agent: it only distinguishes interns in lists and reports. The \"External\" role is reserved for people from outside the organization, who only see the courses open or assigned to them.",
         "Status: \"Pending\" (self-service registration not yet activated), \"Active\", \"Suspended\" (by an admin, or automatically for inactivity), and \"Deactivated\". Each row's action menu allows activating, suspending, reactivating, or deactivating an account.",
         "The \"Automatic suspension for inactivity\" card (admin only) sets, per account type, after how many days without login an active account is automatically suspended.",
         "An account blocked after too many wrong passwords shows the \"Locked\" badge: its action menu offers \"Unlock\". \"Force sign-out\" immediately closes all its sessions, on all its devices, and invalidates its pending password reset links.",
@@ -270,7 +283,9 @@
         "Publish or unpublish a course, and edit its status directly in the edit form.",
         "Use \"Manage content\" to add modules, lessons, and quizzes.",
         "The action menu also lets you duplicate or delete a course.",
-        "\"Visible to external participants\" (edit form) opens the course to external participants; an \"Externals\" badge flags it in the list. By default externals see no course, except those they are already enrolled in or that are assigned to them."
+        "\"Audience scope\" limits who can see and take the course: \"General\" (the whole organization), or an enterprise, subsidiary, direction, service or a role.",
+        "\"Visible to external participants\" (edit form) opens the course to external participants; an \"Externals\" badge flags it in the list. By default externals see no course, except those they are already enrolled in or that are assigned to them.",
+        "Add a cover image; without one, it is picked automatically from the content (the first image of the lesson)."
       ]
     },
     "adminCourseEdit": {
@@ -278,25 +293,29 @@
       "tips": [
         "Organize the course into modules, each containing several lessons.",
         "For a video lesson, choose between an external link (YouTube, Vimeo...) and uploading a local video file (MP4 or WebM, 100 MB maximum).",
+        "Each lesson can be mandatory, show a presence check (\"are you still there?\") at a percentage of its duration, reset the time spent when reopened or allow downloading its document.",
         "Add quizzes to a lesson and manage their questions from this page.",
-        "The \"Settings\" tab links back to managing the course's general information."
+        "The \"Settings\" tab links back to managing the course's general information.",
+        "Add a cover image; without one, it is picked automatically from the content (the first image of the lesson).",
+        "You can attach an image to each question."
       ]
     },
     "adminAssignments": {
       "title": "Assignments",
       "tips": [
-        "Assign mandatory or recommended courses to users, departments, or divisions.",
-        "You can also assign a course to a team (\"Teams\" page): all its members automatically inherit it, whether they're users, companies, divisions, or departments.",
+        "Pick a course then \"Assign\": the whole course or a single lesson, as mandatory or recommended, to users, a company, a subsidiary, a division, a department or a team.",
+        "You can also assign a course to a team (\"Teams\" page): all its members automatically inherit it, whether they're users, companies, subsidiaries, divisions, or departments.",
         "Set a due date for mandatory courses.",
-        "Automatic reminders are sent to the learner before and after the due date; if the course stays late, their manager is notified (for an external participant, the administrators are).",
-        "\"Partner entity\" target: the course is assigned to every active external participant of the entity, including those who join it later, and becomes accessible to them even if it is not \"Visible to external participants\"."
+        "Automatic reminders are sent to the learner before and after the due date; if the course stays late, their manager is notified (for an external participant, their partner entity's referent or, failing that, the administrators).",
+        "\"Partner entity\" target: the course is assigned to every active external participant of the entity, including those who join it later, and becomes accessible to them even if it is not \"Visible to external participants\".",
+        "\"Categories\" tab: create, rename or delete the categories offered in the course form; a category still used by courses can't be deleted."
       ]
     },
     "adminTeams": {
       "title": "Teams",
       "tips": [
         "Create a team with \"New team\": name, description, then add its members.",
-        "A team can group individual users, but also entire companies, divisions, or departments.",
+        "A team can group individual users, but also entire companies, subsidiaries, divisions, or departments; it stays up to date automatically (adding a department includes its future members).",
         "Then use the \"Assignments\" page to assign a course directly to the team: all its members automatically inherit it."
       ]
     },
@@ -311,8 +330,9 @@
       "title": "Certificates (administration)",
       "tips": [
         "Track certificates issued to learners, their status (valid/revoked), and expiration date.",
-        "\"Templates\" tab: create HTML certificate templates, using the {userName}, {courseName}, {date}, and {certificateNumber} variables. Only one template can be \"default\" per organization.",
+        "\"Templates\" tab: create HTML certificate templates (A4 landscape), using the {userName}, {courseName}, {date}, and {certificateNumber} variables. Only one template can be \"default\" per organization.",
         "Use \"Preview\" to view a template with sample data before using it.",
+        "\"Watermarks\" tab: add an image (preferably 4:3); the default watermark appears faintly in the background of certificates generated from then on.",
         "Revoke a certificate issued by mistake or that has become invalid from the certificate list."
       ]
     },
@@ -330,7 +350,8 @@
       "title": "Notifications (administration)",
       "tips": [
         "Send a notification via \"Send a notification\": choose the channel (in-app, email, SMS, WhatsApp, push) and recipients (all users, a specific user, or an entire role).",
-        "The list below shows the history of notifications sent within your organization, with their read/unread status per recipient."
+        "The list below shows the history of notifications sent within your organization, with their read/unread status per recipient.",
+        "If notifications are turned off for your organization (Organization), a banner says so: nothing can be sent and automatic reminders are suspended, but account and security emails still go out."
       ]
     },
     "adminEmailQueue": {
@@ -343,8 +364,8 @@
     "adminBlog": {
       "title": "Blog (administration)",
       "tips": [
-        "Write, publish, or archive posts for your organization.",
-        "Manage categories and moderate comments."
+        "Write posts (title, content, category, tags) and choose their status: draft or published. A missing category or tag can be created right from the form.",
+        "Search and filter posts by status; comments are moderated from each post's page."
       ]
     },
     "adminReports": {
@@ -363,7 +384,9 @@
       "title": "Organization",
       "tips": [
         "The tabs group the settings: General, Platform (modules, language and time zone), Access & security, Learning, External participants, Structure, Integrations, Compliance and History. Each setting shows its default value (\"Reset\" to go back to it); remember to \"Save\".",
-        "General: \"Edit\" changes the organization's name, contact details, logo and colors, also shown on the sign-in page. There you also choose the side menu color, with a preview and a warning if the text becomes hard to read, and the colors of the external participants space.",
+        "General: \"Edit\" changes the organization's name, contact details and logo, also shown on the sign-in page, as well as the primary and secondary colors. The \"Customization\" card sums up these choices with a preview.",
+        "\"Menu and panel color\" (in \"Edit\"): color of the side menu, top bar and left panel of the staff sign-in page; the logo stays on its white card and page content doesn't change. A preview, quick colors and readability warnings guide you; \"Restore the default color\" goes back to the original look.",
+        "\"External participants space\" (in \"Edit\"): accent color and menu and panel color of their space and of their sign-in and registration pages, with a preview and readability warnings. External participants keep these colors, not the staff menu color.",
         "Access & security: password rules (length, complexity, renewal), lockout after several failures, sign-out after inactivity, maximum sign-in duration and a single active session per user, approval of new sign-ups and allowed email domains.",
         "Sign-in protection: two-step verification by email code (off, optional or mandatory) and an email alert on sign-in from a new device, with a \"This wasn't me\" link that closes all the account's sessions.",
         "Learning: default quiz passing score and attempts, reminders and follow-ups for assigned courses, certificate expiry reminders, badges, experience points and leaderboard. Compliance: activity log retention, anonymization of deleted accounts, privacy policy, DPO contact and legal notice.",
@@ -394,8 +417,9 @@
     "adminEmailSettings": {
       "title": "Email settings",
       "tips": [
-        "Configure the sending server and transactional email templates.",
-        "Test the sending to verify your configuration."
+        "Configure the SMTP server (server, port, secure connection, credentials, sender email and name) used for notifications, forgotten passwords and alerts.",
+        "\"Enable email sending\": when unticked, no email notification is sent.",
+        "\"Send a test\" checks your configuration by sending a test email."
       ]
     },
     "adminLiveKitSettings": {
@@ -417,8 +441,9 @@
     "adminLogs": {
       "title": "Audit logs",
       "tips": [
-        "Review the history of sensitive actions performed on the platform.",
-        "Filter by user, action type, or period for your compliance needs."
+        "\"Logins\" tab: sign-ins (local, SSO, directory), failures, sign-outs, registrations and password changes. \"Processing\" tab: creation, changes and deletion of courses, quizzes, users and assignments.",
+        "\"Training\" tab: for each user and course, the total time spent, progress, number of resumes and last access.",
+        "Filter by user, action, course or period, then \"Export as CSV\" for your compliance needs. Sign-in details (IP, devices, suspicious IPs) are on the Sign-ins page, for administrators only."
       ]
     },
     "fallback": {
@@ -441,7 +466,7 @@
         "\"Partner entities\": the firms, contractors, partners and training bodies the participants come from. Create or edit an entity (type, contact, contract reference, notes); each shows how many participants are active, pending and expired, and \"Details\" lists its participants, their progress and certificates.",
         "Only the names of active entities appear in the access request form. Deactivating an entity also deactivates all its participants (active, invited, pending) and signs them out, after a confirmation showing how many; reactivating it does not reactivate people, who are reactivated one by one.",
         "At the top of the page, the key figures of the external participants: pending requests, invitations, active (and accesses ending soon), expired / deactivated, active partner entities, courses completed and certificates earned since the 1st of the month. They are separate from the staff statistics (Analytics, Reports, My team), which no longer count externals.",
-        "Internal referent: in a partner entity's form, choose (search by name or email) an administrator, director, manager or supervisor. They manage that entity's participants from \"My space > External participants\": approve or reject their requests, invite them, extend their access (at most the organization's default duration from today), deactivate, reactivate, force sign-out, see their progress and certificates. They neither create nor edit entities and do not handle requests proposing a new entity. Their actions are recorded in the activity log. The new referent is told (notification and email) as soon as they are appointed; the previous one gets a notification saying they are no longer referent.",
+        "Internal referent: in a partner entity's form, choose (search by name or email) an administrator, director, manager or supervisor. They manage that entity's participants from \"User space > External participants\": approve or reject their requests, invite them, extend their access (at most the organization's default duration from today), deactivate, reactivate, force sign-out, see their progress and certificates. They neither create nor edit entities and do not handle requests proposing a new entity. Their actions are recorded in the activity log. The new referent is told (notification and email) as soon as they are appointed; the previous one gets a notification saying they are no longer referent.",
         "Notifications: new access requests, the daily end-of-access digest and a participant's overdue mandatory courses go to their entity's referent; without a referent (or for a request proposing a new entity), to the administrators."
       ]
     },
@@ -500,6 +525,29 @@
         "For the directory, \"Test the connection\" checks the server and the service account with the values entered.",
         "Each method's badge shows whether it uses your configuration (\"Active\"), the platform default (\"Platform (default)\") or none (\"Inactive\").",
         "On first sign-in, a learner account is created in your organization (within the allowed email domains). Microsoft / Google sign-ins don't ask for the two-step verification code."
+      ]
+    },
+    "ssoCallback": {
+      "title": "Microsoft / Google sign-in",
+      "tips": [
+        "This page shows briefly when you come back from Microsoft or Google, while your sign-in is completed.",
+        "If it fails, the reason is shown (sign-in session expired, account from another organization, email address outside the allowed domains, sign-in method not configured): click \"Back to sign in\" to try again, or contact your administrator."
+      ]
+    },
+    "verifyCertificate": {
+      "title": "Certificate verification",
+      "tips": [
+        "This public page confirms that a certificate is genuine, from the verification link shared by its holder. No account is needed.",
+        "For a genuine certificate, it shows the holder, the course, the issue date, the issuing organization and the serial number.",
+        "\"Certificate not found\": no certificate matches this serial number. Check that the link is complete or contact the issuer."
+      ]
+    },
+    "legal": {
+      "title": "Legal notice",
+      "tips": [
+        "This page shows your organization's legal notice, as filled in by its administrators.",
+        "Depending on what the organization filled in, you also find the link to its privacy policy and the data protection contact address.",
+        "It is available without signing in, and from your avatar menu (\"Legal & privacy\") once signed in."
       ]
     }
   }

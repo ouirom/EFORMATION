@@ -1,25 +1,32 @@
+# Build context: the repository root (npm workspaces share ONE root package-lock.json).
+#   docker build -f backend/Dockerfile .
 # --- Build stage ---
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+COPY package.json package-lock.json ./
+COPY backend/package.json backend/
+COPY frontend/package.json frontend/
+RUN npm ci -w backend
 
-COPY . .
-RUN npm run build
+COPY backend backend
+RUN npm run build -w backend
 
 # --- Runtime stage ---
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY package*.json ./
-RUN npm ci --omit=dev
+COPY package.json package-lock.json ./
+COPY backend/package.json backend/
+COPY frontend/package.json frontend/
+RUN npm ci --omit=dev -w backend
 
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/backend/dist backend/dist
 
-RUN mkdir -p /app/uploads
-VOLUME ["/app/uploads"]
+WORKDIR /app/backend
+RUN mkdir -p /app/backend/uploads
+VOLUME ["/app/backend/uploads"]
 
 EXPOSE 3001
 CMD ["node", "dist/index.js"]

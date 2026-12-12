@@ -56,7 +56,7 @@ Une plateforme complète de e-learning multi-tenant pour entreprises, avec IA p�
 ### Backend
 - **Runtime**: Node.js avec TypeScript
 - **Framework**: Express.js
-- **Base de données**: PostgreSQL (via Knex) — SQL Server pris en charge en fallback pour les instances en authentification Windows uniquement (voir `DB_CLIENT` dans `.env.example`)
+- **Base de données**: PostgreSQL (via Knex)
 - **Cache**: Redis
 - **File Storage**: disque local (`UPLOAD_DIR`)
 - **Real-time**: Socket.IO
@@ -74,8 +74,8 @@ Une plateforme complète de e-learning multi-tenant pour entreprises, avec IA p�
 
 ## 📋 Prérequis
 
-- Node.js 18+
-- PostgreSQL 14+ (ou SQL Server 2019+ en fallback, voir `DB_CLIENT`)
+- Node.js 26+
+- PostgreSQL 14+
 - Redis (optionnel, pour le cache)
 - Compte OpenAI (pour les fonctionnalités IA)
 - Compte Twilio (pour SMS/WhatsApp)
@@ -116,9 +116,7 @@ Le fichier `.env.example` documente l'intégralité des variables (LDAP, LiveKit
 NODE_ENV=development
 PORT=3001
 
-# Database — 'pg' (défaut) route via Knex vers PostgreSQL ; 'mssql' reste disponible
-# en fallback pour les instances SQL Server en authentification Windows uniquement.
-DB_CLIENT=pg
+# Database — PostgreSQL (via Knex)
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=db_eformation
@@ -165,10 +163,12 @@ LIVEKIT_API_SECRET=your-livekit-api-secret
 psql -U postgres -c "CREATE DATABASE db_eformation"
 psql -U postgres -d db_eformation -f db/bci_lms_schema_postgres.sql
 
-# Appliquer ensuite les migrations incrémentales, dans l'ordre numérique
-# (pas de runner automatique — chaque fichier de db/migrations/*.sql
-# s'applique manuellement, par exemple via un script node ponctuel utilisant `pg`)
+# Puis les migrations 034 → 050
+npm run db:migrate
 ```
+
+La base est toujours créée **manuellement** (jamais par Docker ni au démarrage) — procédure
+complète dans [`db/README.md`](db/README.md).
 
 ### 5. Lancer l'application
 
@@ -207,7 +207,7 @@ e-formation/
 │   ├── package.json
 │   └── vite.config.ts
 ├── db/
-│   └── bci_lms_schema_sqlserver.sql
+│   └── bci_lms_schema_postgres.sql
 └── package.json
 ```
 

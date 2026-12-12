@@ -194,7 +194,7 @@ describe('POST /auth/login status handling', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.accessToken).toBeDefined();
     expect(mockedExecute).toHaveBeenCalledWith(
-      expect.stringContaining('last_login_at = SYSUTCDATETIME()'),
+      expect.stringContaining("last_login_at = (now() at time zone 'utc')"),
       expect.objectContaining({ id: 1 })
     );
   });

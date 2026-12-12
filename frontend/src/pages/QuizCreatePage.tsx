@@ -8,6 +8,7 @@ import { Input } from '../components/ui/input';
 import { Card } from '../components/ui/card';
 import { QuizQuestionSelector } from '../components/QuizQuestionSelector';
 import { Textarea } from '../components/ui/textarea';
+import { CoverPicker } from '../components/admin/CoverPicker';
 import { useOrganization } from '@/lib/tenantSettings';
 
 export const QuizCreatePage: React.FC = () => {
@@ -25,6 +26,8 @@ export const QuizCreatePage: React.FC = () => {
     timeLimitMinutes: 0,
     questionsToDraw: 0,
   });
+  // Kept outside formData so it is only sent when the user picked an image.
+  const [coverFileId, setCoverFileId] = useState<number | null>(null);
   const [createdQuizId, setCreatedQuizId] = useState<number | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -70,6 +73,7 @@ export const QuizCreatePage: React.FC = () => {
       // FIX: 0 n'est pas une limite de temps valide → envoyer null
       timeLimitMinutes: formData.timeLimitMinutes > 0 ? formData.timeLimitMinutes : null,
       questionsToDraw: formData.questionsToDraw > 0 ? formData.questionsToDraw : null,
+      ...(coverFileId ? { coverFileId } : {}),
     } as any);
   };
 
@@ -117,6 +121,13 @@ export const QuizCreatePage: React.FC = () => {
               required
             />
           </div>
+
+          <CoverPicker
+            value={coverFileId}
+            onChange={setCoverFileId}
+            label={t('quizCreate.coverLabel')}
+            folder="covers"
+          />
 
           <div>
             <label className="block text-sm font-medium mb-1">{t('quizCreate.descriptionLabel')}</label>

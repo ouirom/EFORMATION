@@ -37,6 +37,7 @@ describe('GET /auth/branding', () => {
       secondaryColor: '#E9A23B',
       externalAccentColor: '#D97706',
       externalSurfaceColor: '#0F172A',
+      sidebarColor: null,
     });
     const [sql, params] = mockedQuery.mock.calls[0];
     expect(sql).toContain('LEFT JOIN tenant_settings');
@@ -49,6 +50,7 @@ describe('GET /auth/branding', () => {
     expect(response.body.data).toEqual({
       name: 'Acme', logoUrl: null, primaryColor: null, secondaryColor: null,
       externalAccentColor: '#D97706', externalSurfaceColor: '#0F172A',
+      sidebarColor: null,
     });
   });
 
@@ -59,6 +61,7 @@ describe('GET /auth/branding', () => {
     expect(response.body.data).toEqual({
       name: null, logoUrl: null, primaryColor: null, secondaryColor: null,
       externalAccentColor: '#D97706', externalSurfaceColor: '#0F172A',
+      sidebarColor: null,
     });
   });
 
@@ -69,5 +72,18 @@ describe('GET /auth/branding', () => {
     const response = await request(makeApp()).get('/auth/branding').set('X-Tenant-ID', '10');
     expect(response.body.data).toMatchObject({ externalAccentColor: '#0E7490', externalSurfaceColor: '#1E293B' });
     expect(mockedQuery.mock.calls[0][0]).toContain('external_accent_color');
+  });
+
+  it("publishes the staff menu and panels color for the login page", async () => {
+    mockedQuery.mockResolvedValue([{ name: 'Acme', logo_url: null, primary_color: null, secondary_color: null, sidebar_color: '#0f172a' }]);
+    const response = await request(makeApp()).get('/auth/branding').set('X-Tenant-ID', '10');
+    expect(response.body.data.sidebarColor).toBe('#0F172A');
+    expect(mockedQuery.mock.calls[0][0]).toContain('s.sidebar_color');
+  });
+
+  it('ignores an invalid stored menu color (default look)', async () => {
+    mockedQuery.mockResolvedValue([{ name: 'Acme', sidebar_color: 'red' }]);
+    const response = await request(makeApp()).get('/auth/branding').set('X-Tenant-ID', '10');
+    expect(response.body.data.sidebarColor).toBeNull();
   });
 });

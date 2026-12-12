@@ -29,6 +29,7 @@ import {
 import { api } from '@/services/api'
 import { useCategoryLabel } from '@/lib/categories'
 import { FavoriteButton } from '@/components/FavoriteButton'
+import { CoverImage } from '@/components/CoverImage'
 
 export default function CourseDetailPage() {
   const { t } = useTranslation('courses')
@@ -109,6 +110,7 @@ export default function CourseDetailPage() {
   const mergedCourse = {
     id: course.id,
     title: course.title || t('detail.defaultTitle'),
+    coverFileId: (course.coverFileId ?? course.cover_file_id ?? null) as number | null,
     description: course.description || t('detail.defaultDescription'),
     instructor: {
       name: course.creatorName || t('detail.defaultInstructor'),
@@ -175,6 +177,12 @@ export default function CourseDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Course Header */}
           <Card>
+            <CoverImage
+              fileId={mergedCourse.coverFileId}
+              alt={mergedCourse.title}
+              className="h-48 sm:h-64 w-full rounded-t-lg"
+              fallback={null}
+            />
             <CardContent className="p-6">
               <div className="flex items-center gap-2 mb-4">
                 <Badge>{mergedCourse.category}</Badge>

@@ -1,15 +1,8 @@
--- GENERATED FILE — full PostgreSQL schema translated 1:1 from the live SQL Server
--- database (db_eformation), introspected via sys.tables/sys.columns/sys.foreign_keys
--- rather than from db/bci_lms_schema_sqlserver.sql + db/migrations/*.sql, because those
--- files were found to be out of sync with the real running schema (missing tables like
--- course_assignments/enrollments/lesson_progress were already known; this generation
--- pass additionally found the live DB itself is missing several tables the application
--- code references — ai_usage_logs, awarded_badges, blog_categories/blog_tags/
--- blog_post_tags/blog_comments, push_subscriptions, scheduled_reports, search_history,
--- user_devices, user_profiles, webhooks, webhook_deliveries — those code paths are
--- already broken against SQL Server today; this file intentionally matches the real
--- mssql schema as-is rather than inventing tables for already-broken features.
--- Regenerate: node db/scripts/dump_mssql_schema.js <dir> && node db/scripts/gen_pg_schema.js <dir>
+-- GENERATED FILE — full PostgreSQL schema of the live db_eformation database.
+-- Some tables referenced by the application code (ai_usage_logs, awarded_badges,
+-- blog_categories/blog_tags/blog_post_tags/blog_comments, push_subscriptions,
+-- scheduled_reports, search_history, user_devices, user_profiles, webhooks,
+-- webhook_deliveries) are not defined here; those code paths are known to be broken.
 
 BEGIN;
 
@@ -326,7 +319,8 @@ CREATE TABLE IF NOT EXISTS courses (
   duration             INTEGER,
   category_id          BIGINT,
   deleted_at           TIMESTAMP,
-  public_id            UUID NOT NULL DEFAULT gen_random_uuid()
+  public_id            UUID NOT NULL DEFAULT gen_random_uuid(),
+  cover_file_id        BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS data_retention_policies (
@@ -488,7 +482,8 @@ CREATE TABLE IF NOT EXISTS lessons (
   presence_check_percent INTEGER CHECK (presence_check_percent IS NULL OR (presence_check_percent >= 0 AND presence_check_percent <= 100)),
   reset_time_on_reopen BOOLEAN NOT NULL DEFAULT FALSE,
   allow_document_download BOOLEAN NOT NULL DEFAULT TRUE,
-  public_id            UUID NOT NULL DEFAULT gen_random_uuid()
+  public_id            UUID NOT NULL DEFAULT gen_random_uuid(),
+  cover_file_id        BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS live_participants (
@@ -698,7 +693,8 @@ CREATE TABLE IF NOT EXISTS questions (
   prompt               TEXT NOT NULL,
   position             INTEGER NOT NULL,
   created_at           TIMESTAMP NOT NULL DEFAULT (now() at time zone 'utc'),
-  points               INTEGER NOT NULL DEFAULT 1
+  points               INTEGER NOT NULL DEFAULT 1,
+  image_file_id        BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS quiz_answers (
@@ -742,7 +738,8 @@ CREATE TABLE IF NOT EXISTS quizzes (
   shuffle_choices      BOOLEAN DEFAULT FALSE,
   description          VARCHAR(500),
   instructions         VARCHAR(1000),
-  questions_to_draw    INTEGER
+  questions_to_draw    INTEGER,
+  cover_file_id        BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS scheduled_reports (

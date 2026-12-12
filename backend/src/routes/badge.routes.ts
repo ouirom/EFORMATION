@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../middleware/error.middleware';
 import { TenantSettingsService } from '../services/tenant-settings.service';
 
@@ -69,13 +69,9 @@ router.post(
       validate(req);
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO badges (tenant_id, code, name, description, icon_file_id, criteria, badge_type)
+        `INSERT INTO badges (tenant_id, code, name, description, icon_file_id, criteria, badge_type)
              VALUES (@tenantId, @code, @name, @description, @iconFileId, @criteria, @badgeType)
-             RETURNING id`
-          : `INSERT INTO badges (tenant_id, code, name, description, icon_file_id, criteria, badge_type)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @code, @name, @description, @iconFileId, @criteria, @badgeType)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           code: req.body.code,
@@ -257,8 +253,7 @@ router.get('/stats/leaderboard', authenticate, async (req: AuthRequest, res, nex
     }
 
     const leaderboard = await DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT u.id, u.display_name,
+      `SELECT u.id, u.display_name,
                   COUNT(ub.badge_id) as badge_count,
                   (SELECT COUNT(*) FROM certificates WHERE user_id = u.id) as certificate_count
            FROM users u
@@ -266,15 +261,7 @@ router.get('/stats/leaderboard', authenticate, async (req: AuthRequest, res, nex
            WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL
            GROUP BY u.id, u.display_name
            ORDER BY badge_count DESC, certificate_count DESC
-           LIMIT 50`
-        : `SELECT TOP 50 u.id, u.display_name,
-                  COUNT(ub.badge_id) as badge_count,
-                  (SELECT COUNT(*) FROM certificates WHERE user_id = u.id) as certificate_count
-           FROM users u
-           LEFT JOIN user_badges ub ON u.id = ub.user_id
-           WHERE u.tenant_id = @tenantId AND u.deleted_at IS NULL
-           GROUP BY u.id, u.display_name
-           ORDER BY badge_count DESC, certificate_count DESC`,
+           LIMIT 50`,
       { tenantId: req.user!.tenantId }
     );
 
@@ -339,18 +326,12 @@ router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
 
     // Get recent awardees
     const awardees = await DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT ub.awarded_at, u.display_name, u.email
+      `SELECT ub.awarded_at, u.display_name, u.email
            FROM user_badges ub
            JOIN users u ON ub.user_id = u.id
            WHERE ub.badge_id = @badgeId
            ORDER BY ub.awarded_at DESC
-           LIMIT 10`
-        : `SELECT TOP 10 ub.awarded_at, u.display_name, u.email
-           FROM user_badges ub
-           JOIN users u ON ub.user_id = u.id
-           WHERE ub.badge_id = @badgeId
-           ORDER BY ub.awarded_at DESC`,
+           LIMIT 10`,
       { badgeId }
     );
 

@@ -5,7 +5,7 @@ import { authenticate, authorize, AuthRequest } from '../middleware/auth.middlew
 import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError, InternalError, ForbiddenError } from '../middleware/error.middleware';
 import { asyncHandler } from '../middleware/asyncHandler';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { LiveKitService } from '../services/livekit.service';
 import { RecordingService } from '../services/recording.service';
 import { requireFeature } from '../services/tenant-settings.service';
@@ -243,8 +243,7 @@ router.post(
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO live_sessions (
+      `INSERT INTO live_sessions (
              tenant_id, title, description, course_id, module_id, status, scheduled_at,
              duration, organizer_id, meeting_provider, meeting_link, max_participants, visibility
            )
@@ -252,16 +251,7 @@ router.post(
              @tenantId, @title, @description, @courseId, @moduleId, 'scheduled', @scheduledAt,
              @duration, @organizerId, @meetingProvider, @meetingLink, @maxParticipants, @visibility
            )
-           RETURNING id`
-        : `INSERT INTO live_sessions (
-             tenant_id, title, description, course_id, module_id, status, scheduled_at,
-             duration, organizer_id, meeting_provider, meeting_link, max_participants, visibility
-           )
-           OUTPUT INSERTED.id
-           VALUES (
-             @tenantId, @title, @description, @courseId, @moduleId, 'scheduled', @scheduledAt,
-             @duration, @organizerId, @meetingProvider, @meetingLink, @maxParticipants, @visibility
-           )`,
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         title: req.body.title,
@@ -860,13 +850,9 @@ router.post(
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO breakout_rooms (tenant_id, session_id, name)
+      `INSERT INTO breakout_rooms (tenant_id, session_id, name)
            VALUES (@tenantId, @sessionId, @name)
-           RETURNING id`
-        : `INSERT INTO breakout_rooms (tenant_id, session_id, name)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @sessionId, @name)`,
+           RETURNING id`,
       { tenantId: req.user!.tenantId, sessionId, name: req.body.name }
     );
 
@@ -897,13 +883,9 @@ router.get('/:id/whiteboard', authenticate, asyncHandler(async (req: AuthRequest
   if (whiteboards.length === 0) {
     // Create new whiteboard
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO whiteboards (tenant_id, session_id, data)
+      `INSERT INTO whiteboards (tenant_id, session_id, data)
            VALUES (@tenantId, @sessionId, '{}')
-           RETURNING id`
-        : `INSERT INTO whiteboards (tenant_id, session_id, data)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @sessionId, '{}')`,
+           RETURNING id`,
       { tenantId: req.user!.tenantId, sessionId }
     );
 

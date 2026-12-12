@@ -95,7 +95,7 @@ describe('ReminderService.runDailyAssignmentReminders', () => {
         expect(params.supervisorId).toBe(88);
         return Promise.resolve([{ id: 88, display_name: 'Direct Supervisor' }]);
       }
-      if (query.includes('SELECT TOP 1 id, display_name FROM users')) {
+      if (query.includes('SELECT id, display_name FROM users') && query.includes('LIMIT 1')) {
         throw new Error('should not fall back to the service/direction lookup when supervisor_id is set');
       }
       return Promise.resolve([]);
@@ -113,7 +113,7 @@ describe('ReminderService.runDailyAssignmentReminders', () => {
     mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM course_assignments')) return Promise.resolve([row]);
       if (query.includes('FROM assignment_reminders')) return Promise.resolve([]);
-      if (query.includes('SELECT TOP 1 id, display_name FROM users')) {
+      if (query.includes('SELECT id, display_name FROM users') && query.includes('LIMIT 1')) {
         return Promise.resolve([{ id: 77, display_name: 'Manager Bob' }]);
       }
       return Promise.resolve([]);

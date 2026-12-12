@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { TenantSettingsService } from '../services/tenant-settings.service';
 import { guardExternalCatalog } from '../services/external-catalog.service';
+import { CoverService } from '../services/cover.service';
 
 const router = Router();
 
@@ -20,14 +21,48 @@ const validate = (req: any) => {
   }
 };
 
+// Effective cover of a quiz: its own cover_file_id, else its lesson's, else its course's.
+// Joins are tenant-filtered (@tenantId). Read-only: never written back to quizzes.
+const EFFECTIVE_COVER_SQL = 'COALESCE(q.cover_file_id, cov_l.cover_file_id, cov_c.cover_file_id)';
+const EFFECTIVE_COVER_JOINS = `LEFT JOIN lessons cov_l ON cov_l.id = q.lesson_id AND cov_l.tenant_id = @tenantId
+         LEFT JOIN modules cov_m ON cov_m.id = cov_l.module_id AND cov_m.tenant_id = @tenantId
+         LEFT JOIN courses cov_c ON cov_c.id = cov_m.course_id AND cov_c.tenant_id = @tenantId`;
+
+/** Exposes the effective cover as cover_file_id and coverFileId (rows from EFFECTIVE_COVER_SQL). */
+function withQuizCover(row: any) {
+  const { effective_cover_file_id, ...rest } = row;
+  const coverFileId = effective_cover_file_id ?? null;
+  return { ...rest, cover_file_id: coverFileId, coverFileId };
+}
+
+/** Adds the camelCase alias of a question's image_file_id. */
+function withQuestionImage(row: any) {
+  const imageFileId = row.image_file_id ?? null;
+  return { ...row, image_file_id: imageFileId, imageFileId };
+}
+
+/** A quiz with its effective cover, or undefined when it is not in the tenant. */
+async function loadQuiz(quizId: number, tenantId: number): Promise<any | undefined> {
+  const rows = await DatabaseService.query<any>(
+    `SELECT q.*, ${EFFECTIVE_COVER_SQL} AS effective_cover_file_id
+     FROM quizzes q
+     ${EFFECTIVE_COVER_JOINS}
+     WHERE q.id = @quizId AND q.tenant_id = @tenantId`,
+    { quizId, tenantId }
+  );
+  return rows[0] ? withQuizCover(rows[0]) : undefined;
+}
+
 // ==================== QUIZZES ====================
 
 router.get('/', authenticate, guardExternalCatalog('lesson', 'query', 'lessonId'), asyncHandler(async (req: AuthRequest, res) => {
   const lessonId = req.query.lessonId as string;
   let query = `SELECT q.*, l.title as lesson_title,
+                      ${EFFECTIVE_COVER_SQL} AS effective_cover_file_id,
                       (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) as question_count
                FROM quizzes q
                JOIN lessons l ON q.lesson_id = l.id
+               ${EFFECTIVE_COVER_JOINS}
                WHERE q.tenant_id = @tenantId`;
   const params: Record<string, any> = { tenantId: req.user!.tenantId };
 
@@ -39,18 +74,15 @@ router.get('/', authenticate, guardExternalCatalog('lesson', 'query', 'lessonId'
   query += ' ORDER BY q.created_at DESC';
 
   const quizzes = await DatabaseService.query<any>(query, params);
-  res.json({ success: true, data: quizzes });
+  res.json({ success: true, data: quizzes.map(withQuizCover) });
 }));
 
 router.get('/:id', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const quizId = parseInt(req.params.id, 10);
 
-  const quizzes = await DatabaseService.query<any>(
-    'SELECT * FROM quizzes WHERE id = @quizId AND tenant_id = @tenantId',
-    { quizId, tenantId: req.user!.tenantId }
-  );
+  const quiz = await loadQuiz(quizId, req.user!.tenantId);
 
-  if (quizzes.length === 0) {
+  if (!quiz) {
     throw NotFoundError('Quiz');
   }
 
@@ -79,14 +111,14 @@ router.get('/:id', authenticate, asyncHandler(async (req: AuthRequest, res) => {
   }
 
   const questionsWithChoices = questions.map((q: any) => ({
-    ...q,
+    ...withQuestionImage(q),
     choices: choicesByQuestion.get(q.id) || [],
   }));
 
   res.json({
     success: true,
     data: {
-      ...quizzes[0],
+      ...quiz,
       questions: questionsWithChoices,
     },
   });
@@ -121,7 +153,7 @@ router.get('/:id/take', authenticate, asyncHandler(async (req: AuthRequest, res)
     }
     const questionIds: number[] = db.parseJsonColumn(attempts[0].question_ids) || [];
     const allQuestions = await DatabaseService.query<any>(
-      'SELECT id, type, prompt, position, points FROM questions WHERE quiz_id = @quizId',
+      'SELECT id, type, prompt, position, points, image_file_id FROM questions WHERE quiz_id = @quizId',
       { quizId }
     );
     const byId = new Map(allQuestions.map((q: any) => [q.id, q]));
@@ -129,7 +161,7 @@ router.get('/:id/take', authenticate, asyncHandler(async (req: AuthRequest, res)
   } else {
     // No attempt started yet (instructions/preview screen) — live-randomize per fetch.
     questions = await DatabaseService.query<any>(
-      'SELECT id, type, prompt, position, points FROM questions WHERE quiz_id = @quizId ORDER BY position',
+      'SELECT id, type, prompt, position, points, image_file_id FROM questions WHERE quiz_id = @quizId ORDER BY position',
       { quizId }
     );
     if (quiz.randomized) {
@@ -164,9 +196,9 @@ router.get('/:id/take', authenticate, asyncHandler(async (req: AuthRequest, res)
       if (quiz.shuffle_choices) {
         choices = [...choices].sort(() => Math.random() - 0.5);
       }
-      return { ...q, choices };
+      return { ...withQuestionImage(q), choices };
     }
-    return q;
+    return withQuestionImage(q);
   });
 
   res.json({
@@ -196,7 +228,7 @@ router.get('/:id/available-questions', authenticate, authorize('admin', 'directo
 
   // Get all questions for this tenant that are not assigned to this specific quiz
   const questions = await DatabaseService.query<any>(
-    `SELECT q.id, q.type, q.prompt,
+    `SELECT q.id, q.type, q.prompt, q.image_file_id,
             (SELECT COUNT(*) FROM choices WHERE question_id = q.id) as choice_count
      FROM questions q
      WHERE q.tenant_id = @tenantId
@@ -205,7 +237,7 @@ router.get('/:id/available-questions', authenticate, authorize('admin', 'directo
     { tenantId: req.user!.tenantId, quizId }
   );
 
-  res.json({ success: true, data: questions });
+  res.json({ success: true, data: questions.map(withQuestionImage) });
 }));
 
 // Add questions to quiz
@@ -263,7 +295,7 @@ router.post(
       { quizId }
     );
 
-    res.json({ success: true, data: { quizId, questions } });
+    res.json({ success: true, data: { quizId, questions: questions.map(withQuestionImage) } });
   })
 );
 
@@ -398,22 +430,20 @@ router.post(
     body('maxAttempts').optional({ nullable: true }).isInt({ min: 0 }),
     body('randomized').optional().isBoolean(),
     body('questionsToDraw').optional({ nullable: true }).isInt({ min: 1 }),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   asyncHandler(async (req: AuthRequest, res) => {
     validate(req);
+    const coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
 
     // Unset values take the organization's defaults (Administration > Organisation).
     const defaults = await TenantSettingsService.get(req.user!.tenantId);
     const maxAttempts = req.body.maxAttempts ?? defaults.quizDefaultMaxAttempts;
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts, randomized, questions_to_draw)
-           VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts, @randomized, @questionsToDraw)
-           RETURNING id`
-        : `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts, randomized, questions_to_draw)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts, @randomized, @questionsToDraw)`,
+      `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts, randomized, questions_to_draw, cover_file_id)
+           VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts, @randomized, @questionsToDraw, @coverFileId)
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         lessonId: req.body.lessonId,
@@ -423,15 +453,13 @@ router.post(
         maxAttempts: maxAttempts > 0 ? maxAttempts : null,
         randomized: req.body.randomized || false,
         questionsToDraw: req.body.questionsToDraw || null,
+        coverFileId: coverFileId ?? null,
       }
     );
 
-    const quiz = await DatabaseService.query<any>(
-      'SELECT * FROM quizzes WHERE id = @id',
-      { id: result[0].id }
-    );
+    const quiz = await loadQuiz(result[0].id, req.user!.tenantId);
 
-    res.status(201).json({ success: true, data: quiz[0] });
+    res.status(201).json({ success: true, data: quiz });
   })
 );
 
@@ -453,6 +481,7 @@ router.put(
     body('showCorrectAnswers').optional().isBoolean(),
     body('shuffleChoices').optional().isBoolean(),
     body('questionsToDraw').optional({ nullable: true }).isInt({ min: 1 }),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   asyncHandler(async (req: AuthRequest, res) => {
     validate(req);
@@ -461,6 +490,12 @@ router.put(
     const updateFields: string[] = [];
     const params: Record<string, any> = { quizId, tenantId: req.user!.tenantId };
 
+    // undefined = leave the cover as it is, null = clear it.
+    const coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
+    if (coverFileId !== undefined) {
+      updateFields.push('cover_file_id = @coverFileId');
+      params.coverFileId = coverFileId;
+    }
 
     if (req.body.title !== undefined) {
       updateFields.push('title = @title');
@@ -523,12 +558,9 @@ router.put(
       );
     }
 
-    const quiz = await DatabaseService.query<any>(
-      'SELECT * FROM quizzes WHERE id = @quizId AND tenant_id = @tenantId',
-      { quizId, tenantId: req.user!.tenantId }
-    );
+    const quiz = await loadQuiz(quizId, req.user!.tenantId);
 
-    res.json({ success: true, data: quiz[0] });
+    res.json({ success: true, data: quiz });
   })
 );
 
@@ -552,10 +584,12 @@ router.post(
     body('prompt').notEmpty(),
     body('position').optional().isInt(),
     body('choices').optional().isArray(),
+    body('imageFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   asyncHandler(async (req: AuthRequest, res) => {
     validate(req);
     const quizId = parseInt(req.params.quizId, 10);
+    const imageFileId = await CoverService.resolveImageFileId(req.user!.tenantId, req.body.imageFileId);
 
     let position = req.body.position;
     if (position === undefined) {
@@ -567,19 +601,16 @@ router.post(
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position)
-           VALUES (@tenantId, @quizId, @type, @prompt, @position)
-           RETURNING id`
-        : `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @quizId, @type, @prompt, @position)`,
+      `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position, image_file_id)
+           VALUES (@tenantId, @quizId, @type, @prompt, @position, @imageFileId)
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         quizId,
         type: req.body.type,
         prompt: req.body.prompt,
         position,
+        imageFileId: imageFileId ?? null,
       }
     );
 
@@ -623,7 +654,7 @@ router.post(
 
     res.status(201).json({
       success: true,
-      data: { ...question[0], choices: mappedChoices },
+      data: { ...withQuestionImage(question[0]), choices: mappedChoices },
     });
   })
 );
@@ -636,6 +667,7 @@ router.put(
     body('prompt').optional(),
     body('position').optional().isInt(),
     body('choices').optional().isArray(),
+    body('imageFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   asyncHandler(async (req: AuthRequest, res) => {
     validate(req);
@@ -651,6 +683,12 @@ router.put(
     if (req.body.position !== undefined) {
       updateFields.push('position = @position');
       params.position = req.body.position;
+    }
+    // undefined = leave the image as it is, null = clear it.
+    const imageFileId = await CoverService.resolveImageFileId(req.user!.tenantId, req.body.imageFileId);
+    if (imageFileId !== undefined) {
+      updateFields.push('image_file_id = @imageFileId');
+      params.imageFileId = imageFileId;
     }
 
     if (updateFields.length > 0) {
@@ -705,7 +743,7 @@ router.put(
 
     res.json({
       success: true,
-      data: { ...question[0], choices: mappedChoices },
+      data: { ...withQuestionImage(question[0]), choices: mappedChoices },
     });
   })
 );

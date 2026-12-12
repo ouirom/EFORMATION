@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { config } from '../config';
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { logger } from '../utils/logger';
 import { ServiceUnavailableError } from '../middleware/error.middleware';
 import {
@@ -407,13 +407,9 @@ Respond with JSON array of top ${input.limit} recommendations:
 
     // Get recent chat history for context
     const history = await DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT role, message FROM ai_chat_history
+      `SELECT role, message FROM ai_chat_history
            WHERE user_id = @userId
-           ORDER BY created_at DESC LIMIT 10`
-        : `SELECT TOP 10 role, message FROM ai_chat_history
-           WHERE user_id = @userId
-           ORDER BY created_at DESC`,
+           ORDER BY created_at DESC LIMIT 10`,
       { userId: input.userId }
     );
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { BookOpen, CheckCircle, Clock, FileText, Link as LinkIcon, Video } from 'lucide-react'
+import { CoverImage } from '@/components/CoverImage'
 
 function lessonTypeIcon(type: string) {
   switch (type) {
@@ -27,16 +28,23 @@ export function LessonRow({ lesson }: { lesson: any }) {
 
   return (
     <Link to={`/courses/${lesson.course_public_id}/lessons/${lesson.public_id}`}>
-      <Card className="p-3 hover:border-primary/50 transition-colors">
+      <Card className="p-3 group hover:border-primary/60 hover:shadow-sm hover:translate-x-1.5 transition-all duration-200 border-border/80">
         <div className="flex items-center gap-3">
-          <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${isCompleted ? 'bg-green-500/10 text-green-600 dark:text-green-400' : 'bg-primary/10 text-primary'}`}>
-            {isCompleted ? <CheckCircle className="h-4 w-4" /> : lessonTypeIcon(lesson.type)}
-          </div>
+          <CoverImage
+            fileId={lesson.coverFileId ?? lesson.cover_file_id}
+            alt={lesson.title}
+            className="h-9 w-9 rounded-lg shrink-0 group-hover:scale-110 transition-transform duration-200"
+            fallback={
+              <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200 ${isCompleted ? 'bg-green-500/10 text-green-600 dark:text-green-400' : 'bg-primary/10 text-primary'}`}>
+                {isCompleted ? <CheckCircle className="h-4 w-4" /> : lessonTypeIcon(lesson.type)}
+              </div>
+            }
+          />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <p className="font-medium truncate">{lesson.title}</p>
+              <p className="font-medium truncate group-hover:text-primary transition-colors">{lesson.title}</p>
               {lesson.is_mandatory && (
-                <Badge variant="outline" className="shrink-0 text-xs">{t('lessonCatalog.mandatory')}</Badge>
+                <Badge variant="outline" className="shrink-0 text-xs border-amber-400 text-amber-600 dark:text-amber-400">{t('lessonCatalog.mandatory')}</Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground truncate">
@@ -49,7 +57,7 @@ export function LessonRow({ lesson }: { lesson: any }) {
           </div>
           <Badge
             variant={isCompleted ? 'default' : 'secondary'}
-            className={`shrink-0 ${isCompleted ? 'bg-green-500 hover:bg-green-600' : ''}`}
+            className={`shrink-0 transition-transform group-hover:scale-105 ${isCompleted ? 'bg-green-500 hover:bg-green-600 text-white' : ''}`}
           >
             {isCompleted ? t('lessonCatalog.completed') : progress > 0 ? `${progress}%` : t('lessonCatalog.start')}
           </Badge>

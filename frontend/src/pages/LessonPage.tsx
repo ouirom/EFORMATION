@@ -39,6 +39,7 @@ import {
   MessageSquare,
   Trash2,
   Send,
+  Sparkles,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { fileService } from '@/services/file.service'
@@ -733,15 +734,17 @@ export default function LessonPage() {
         </div>
         {/* Progress bar at bottom of header */}
         {lessonProgress?.status !== 'completed' && (
-          <div className="h-1 bg-muted">
+          <div className="h-1.5 bg-muted relative overflow-hidden">
             <div 
-              className="h-full bg-primary transition-all duration-300" 
+              className="h-full bg-primary transition-all duration-500 relative" 
               style={{ width: `${lessonProgress?.progress_percent || 0}%` }} 
-            />
+            >
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
+            </div>
           </div>
         )}
         {lessonProgress?.status === 'completed' && (
-          <div className="h-1 bg-green-500" />
+          <div className="h-1.5 bg-gradient-to-r from-emerald-500 via-green-400 to-teal-500 animate-gradient-flow" />
         )}
       </div>
 
@@ -1263,27 +1266,42 @@ export default function LessonPage() {
                       {module.title}
                     </div>
                     <div className="divide-y">
-                      {(module.lessons || []).map((l) => (
-                        <Link
-                          key={l.id}
-                          to={`/courses/${courseId}/lessons/${l.public_id}`}
-                          className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors ${
-                            l.public_id === lessonId ? 'bg-primary/10 border-l-2 border-l-primary' : ''
-                          }`}
-                        >
-                          <div className="h-6 w-6 rounded-full flex items-center justify-center shrink-0 bg-muted">
-                            <BookOpen className="h-3 w-3" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{l.title}</p>
-                            <p className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {l.duration_min || '-'} min
-                            </p>
-                          </div>
-                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                        </Link>
-                      ))}
+                      {(module.lessons || []).map((l) => {
+                        const isCurrent = l.public_id === lessonId
+                        return (
+                          <Link
+                            key={l.id}
+                            to={`/courses/${courseId}/lessons/${l.public_id}`}
+                            className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/60 transition-all duration-200 group ${
+                              isCurrent ? 'bg-primary/10 border-l-4 border-l-primary font-semibold' : ''
+                            }`}
+                          >
+                            <div className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${isCurrent ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted'}`}>
+                              {isCurrent ? (
+                                <Play className="h-3 w-3 fill-current ml-0.5" />
+                              ) : (
+                                <BookOpen className="h-3 w-3" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm truncate group-hover:text-primary transition-colors">{l.title}</p>
+                                {isCurrent && (
+                                  <span className="relative flex h-2 w-2 shrink-0">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground flex items-center gap-1 font-normal">
+                                <Clock className="h-3 w-3" />
+                                {l.duration_min || '-'} min
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
+                          </Link>
+                        )
+                      })}
                     </div>
                   </div>
                 )) : (
@@ -1299,16 +1317,36 @@ export default function LessonPage() {
 
       {/* Optional star rating, prompted once when the lesson is first marked complete */}
       <Dialog open={showRatingDialog} onOpenChange={setShowRatingDialog}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t('lesson.ratingDialogTitle')}</DialogTitle>
-            <DialogDescription>{t('lesson.ratingDialogDescription')}</DialogDescription>
+        <DialogContent className="max-w-sm overflow-hidden relative">
+          {/* Confetti celebration particles in dialog */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {Array.from({ length: 14 }).map((_, i) => (
+              <span
+                key={i}
+                className="absolute w-2 h-2 rounded-full animate-confetti"
+                style={{
+                  left: `${(i * 7.5) % 100}%`,
+                  backgroundColor: ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6'][i % 5],
+                  animationDelay: `${(i * 0.12).toFixed(2)}s`,
+                  animationDuration: `${2.2 + (i % 3) * 0.4}s`,
+                }}
+              />
+            ))}
+          </div>
+
+          <DialogHeader className="text-center sm:text-center pt-2">
+            <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center text-white mb-2 shadow-lg animate-bounce-in animate-glow">
+              <Trophy className="h-8 w-8 animate-float text-amber-900" />
+            </div>
+            <DialogTitle className="text-xl font-bold animate-bounce-in">{t('lesson.ratingDialogTitle')}</DialogTitle>
+            <DialogDescription className="text-sm">{t('lesson.ratingDialogDescription')}</DialogDescription>
           </DialogHeader>
-          <div className="flex justify-center gap-2 py-4">
+          <div className="flex justify-center gap-2 py-3">
             {[1, 2, 3, 4, 5].map((star) => (
               <button
                 key={star}
                 type="button"
+                className="transform transition-transform hover:scale-125 active:scale-95 duration-150 focus:outline-none"
                 onClick={() => setRatingValue(star)}
                 onMouseEnter={() => setRatingHover(star)}
                 onMouseLeave={() => setRatingHover(0)}
@@ -1316,9 +1354,9 @@ export default function LessonPage() {
               >
                 <Star
                   className={cn(
-                    'h-8 w-8 transition-colors',
+                    'h-8 w-8 transition-colors duration-150',
                     (ratingHover || ratingValue) >= star
-                      ? 'fill-yellow-400 text-yellow-400'
+                      ? 'fill-yellow-400 text-yellow-400 filter drop-shadow(0 2px 4px rgba(250, 204, 21, 0.4))'
                       : 'text-muted-foreground'
                   )}
                 />
@@ -1329,18 +1367,20 @@ export default function LessonPage() {
             value={ratingComment}
             onChange={(e) => setRatingComment(e.target.value)}
             placeholder={t('lesson.ratingCommentPlaceholder')}
-            className="w-full h-20 p-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full h-20 p-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary transition-all text-sm"
           />
-          <DialogFooter className="sm:justify-between">
+          <DialogFooter className="sm:justify-between pt-2">
             <Button variant="ghost" onClick={() => setShowRatingDialog(false)}>
               {t('lesson.ratingSkip')}
             </Button>
             <Button
+              className="group"
               disabled={ratingValue === 0 || submitEvaluationMutation.isPending}
               onClick={() =>
                 submitEvaluationMutation.mutate({ rating: ratingValue, comment: ratingComment.trim() || undefined })
               }
             >
+              <Sparkles className="h-4 w-4 mr-1.5 group-hover:rotate-12 transition-transform" />
               {t('lesson.ratingSubmit')}
             </Button>
           </DialogFooter>

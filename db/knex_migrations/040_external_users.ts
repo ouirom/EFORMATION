@@ -9,12 +9,11 @@ import { join } from 'path';
  * single source of truth -- this only executes it. It is idempotent, so this is
  * a no-op on a database where it was already applied manually.
  *
- * Postgres only: the script uses a DO $$ block. The SQL Server fallback has no
- * equivalent yet.
+ * Postgres only: the script uses a DO $$ block. 
  */
 export async function up(knex: Knex): Promise<void> {
   if (knex.client.config.client !== 'pg') {
-    throw new Error('040_external_users only supports Postgres (DB_CLIENT=pg)');
+    throw new Error('040_external_users only supports Postgres');
   }
   const sql = readFileSync(join(__dirname, '..', 'migrations', '040_external_users.sql'), 'utf8');
   await knex.raw(sql);

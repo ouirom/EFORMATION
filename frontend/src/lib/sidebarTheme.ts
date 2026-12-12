@@ -2,8 +2,10 @@ import { useEffect } from 'react'
 import { LIGHT_FOREGROUND, contrastRatio, mixHex, normalizeHexColor, readableForeground } from '@/lib/externalTheme'
 
 /**
- * Side menu color of the staff interface, set in Administration > Organisation >
- * Personnalisation. null = the default look (bg-card, follows light/dark mode).
+ * "Menu and panels" color of the staff interface (tenant_settings.sidebar_color),
+ * set in Administration > Organisation > Personnalisation. It colors the side
+ * menu, the top bars of MainLayout and the brand panel of /login.
+ * null = the default look (bg-card / bg-background, follows light/dark mode).
  * External participants keep their partner theme (externalTheme.ts) instead.
  * Exposed as CSS variables (--sb-*) holding plain hex colors, consumed with
  * Tailwind arbitrary values such as bg-[color:var(--sb-bg)].
@@ -65,9 +67,14 @@ export function sidebarContrast(sidebar: string, primary: string) {
   }
 }
 
+/** The stored color as #RRGGBB (upper case), or null for the default look (unset or invalid). */
+export function staffPanelColor(value: string | null | undefined): string | null {
+  return normalizeHexColor(value, '') || null
+}
+
 /** Sets the --sb-* variables on <html> while the caller is mounted (nothing when `sidebar` is null). */
 export function useSidebarTheme(sidebar: string | null | undefined, primary: string | null | undefined) {
-  const color = sidebar ? normalizeHexColor(sidebar, '') || null : null
+  const color = staffPanelColor(sidebar)
   const primaryColor = normalizeHexColor(primary, DEFAULT_PRIMARY_COLOR)
 
   useEffect(() => {

@@ -8,7 +8,7 @@ import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { TenantSettingsService } from '../services/tenant-settings.service';
 import { config } from '../config';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import fs from 'fs';
 import path from 'path';
 
@@ -173,13 +173,9 @@ router.post(
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO certificate_templates (tenant_id, name, description, template_html, is_default)
+      `INSERT INTO certificate_templates (tenant_id, name, description, template_html, is_default)
            VALUES (@tenantId, @name, @description, @templateHtml, @isDefault)
-           RETURNING id`
-        : `INSERT INTO certificate_templates (tenant_id, name, description, template_html, is_default)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @name, @description, @templateHtml, @isDefault)`,
+           RETURNING id`,
       { tenantId, name, description: description || null, templateHtml: templateHtml || null, isDefault: !!isDefault }
     );
 
@@ -336,13 +332,9 @@ router.post(
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO certificate_watermarks (tenant_id, file_id, name, is_default, created_by)
+      `INSERT INTO certificate_watermarks (tenant_id, file_id, name, is_default, created_by)
            VALUES (@tenantId, @fileId, @name, @isDefault, @createdBy)
-           RETURNING id`
-        : `INSERT INTO certificate_watermarks (tenant_id, file_id, name, is_default, created_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @fileId, @name, @isDefault, @createdBy)`,
+           RETURNING id`,
       {
         tenantId,
         fileId: req.body.fileId,
@@ -573,9 +565,7 @@ router.post(
 
     if (!templateId) {
       const defaultTemplate = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `SELECT id FROM certificate_templates WHERE tenant_id = @tenantId AND is_default = ${db.bool(true)} LIMIT 1`
-          : `SELECT TOP 1 id FROM certificate_templates WHERE tenant_id = @tenantId AND is_default = ${db.bool(true)}`,
+        `SELECT id FROM certificate_templates WHERE tenant_id = @tenantId AND is_default = ${db.bool(true)} LIMIT 1`,
         { tenantId: req.user!.tenantId }
       );
       templateId = defaultTemplate[0]?.id || null;
@@ -619,26 +609,17 @@ router.post(
     const expiresAt = new Date();
     if (validityMonths) expiresAt.setUTCMonth(expiresAt.getUTCMonth() + Number(validityMonths));
     else expiresAt.setUTCDate(expiresAt.getUTCDate() + defaultValidityDays);
-    // Same format as the serials SQL Server's trigger used to generate (Postgres has
-    // no such trigger, so every issuance got '' and the second one hit the UNIQUE
-    // constraint). One certificate per user and course, so this is unique.
+    // Serial generated here (no database trigger). One certificate per user and
+    // course, so this is unique.
     const serial = `CERT-${req.user!.tenantId}-${courseId}-${userId}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO certificates (tenant_id, user_id, course_id, serial, validity_months, expires_at, template_id)
+      `INSERT INTO certificates (tenant_id, user_id, course_id, serial, validity_months, expires_at, template_id)
            VALUES (
              @tenantId, @userId, @courseId, @serial, @validityMonths,
              @expiresAt,
              @templateId
            )
-           RETURNING id`
-        : `INSERT INTO certificates (tenant_id, user_id, course_id, serial, validity_months, expires_at, template_id)
-           OUTPUT INSERTED.id
-           VALUES (
-             @tenantId, @userId, @courseId, @serial, @validityMonths,
-             @expiresAt,
-             @templateId
-           )`,
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         userId,
@@ -667,13 +648,9 @@ router.post(
 
     // Store the PDF as file asset
     const fileResult = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
+      `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
            VALUES (@tenantId, @filename, 'application/pdf', @storageKey, @createdBy)
-           RETURNING id`
-        : `INSERT INTO file_assets (tenant_id, filename, mime_type, storage_key, created_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @filename, 'application/pdf', @storageKey, @createdBy)`,
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         filename: `certificate_${cert[0].serial}.pdf`,
@@ -779,11 +756,8 @@ export async function generateCertificatePDF(
   // strokes render on top of it and stay legible.
   if (tenantId) {
     const watermark = await DatabaseService.query<{ storage_key: string }>(
-      IS_PG
-        ? `SELECT fa.storage_key FROM certificate_watermarks cw JOIN file_assets fa ON cw.file_id = fa.id
-           WHERE cw.tenant_id = @tenantId AND cw.is_default = ${db.bool(true)} LIMIT 1`
-        : `SELECT TOP 1 fa.storage_key FROM certificate_watermarks cw JOIN file_assets fa ON cw.file_id = fa.id
-           WHERE cw.tenant_id = @tenantId AND cw.is_default = ${db.bool(true)}`,
+      `SELECT fa.storage_key FROM certificate_watermarks cw JOIN file_assets fa ON cw.file_id = fa.id
+           WHERE cw.tenant_id = @tenantId AND cw.is_default = ${db.bool(true)} LIMIT 1`,
       { tenantId }
     );
     if (watermark.length > 0) {

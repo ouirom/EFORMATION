@@ -1,5 +1,5 @@
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { NotificationService } from './notification.service';
 import { config } from '../config';
 import { logger } from '../utils/logger';
@@ -236,9 +236,7 @@ ${who} n'a pas terminé la formation obligatoire "${row.course_title}" (échéan
              OR (direction_id = @directionId AND role = 'director')
            )`;
       const managers = await DatabaseService.query<{ id: number; display_name: string }>(
-        IS_PG
-          ? `SELECT id, display_name FROM users ${whereClause} ${orderBy} LIMIT 1`
-          : `SELECT TOP 1 id, display_name FROM users ${whereClause} ${orderBy}`,
+        `SELECT id, display_name FROM users ${whereClause} ${orderBy} LIMIT 1`,
         { tenantId: row.tenant_id, serviceId: row.service_id, directionId: row.direction_id }
       );
       manager = managers[0] || null;

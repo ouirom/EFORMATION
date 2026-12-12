@@ -1,5 +1,5 @@
 import { DatabaseService, DbExecutor } from './database.service';
-import { IS_PG } from '../database/db-helpers';
+
 import { ApiError, BadRequestError, NotFoundError } from '../middleware/error.middleware';
 
 /**
@@ -327,9 +327,7 @@ async function insertReturningId(tx: DbExecutor, table: string, columns: Record<
   const names = Object.keys(columns);
   const values = names.map((n) => '@' + n).join(', ');
   const rows = await tx.query<{ id: number }>(
-    IS_PG
-      ? `INSERT INTO ${table} (${names.join(', ')}) VALUES (${values}) RETURNING id`
-      : `INSERT INTO ${table} (${names.join(', ')}) OUTPUT INSERTED.id VALUES (${values})`,
+    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${values}) RETURNING id`,
     columns
   );
   return Number(rows[0].id);

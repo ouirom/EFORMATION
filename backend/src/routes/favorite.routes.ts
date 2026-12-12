@@ -28,7 +28,7 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
     const ext = andExternalCourseCondition('c', req.user);
 
     const courseFavorites = await DatabaseService.query<any>(
-      `SELECT f.id, f.favoritable_id as item_id, f.created_at, c.public_id, c.title
+      `SELECT f.id, f.favoritable_id as item_id, f.created_at, c.public_id, c.title, c.cover_file_id
        FROM favorites f
        JOIN courses c ON c.id = f.favoritable_id
        WHERE f.user_id = @userId AND f.tenant_id = @tenantId
@@ -38,7 +38,7 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
 
     const lessonFavorites = await DatabaseService.query<any>(
       `SELECT f.id, f.favoritable_id as item_id, f.created_at,
-              l.public_id, l.title, l.type, l.duration_min, l.is_mandatory,
+              l.public_id, l.title, l.type, l.duration_min, l.is_mandatory, l.cover_file_id,
               m.id as module_id, m.title as module_title,
               m.course_id, c.public_id as course_public_id, c.title as course_title
        FROM favorites f
@@ -57,6 +57,8 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
         itemId: row.item_id,
         publicId: row.public_id,
         title: row.title,
+        coverFileId: row.cover_file_id ?? null,
+        cover_file_id: row.cover_file_id ?? null,
         createdAt: row.created_at,
       })),
       ...lessonFavorites.map((row: any) => ({
@@ -68,6 +70,8 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
         lessonType: row.type,
         durationMin: row.duration_min,
         isMandatory: row.is_mandatory,
+        coverFileId: row.cover_file_id ?? null,
+        cover_file_id: row.cover_file_id ?? null,
         moduleId: row.module_id,
         moduleTitle: row.module_title,
         courseId: row.course_id,

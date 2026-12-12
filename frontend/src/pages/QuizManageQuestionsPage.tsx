@@ -9,6 +9,7 @@ import { QuizQuestionSelector } from '../components/QuizQuestionSelector';
 import { Badge } from '../components/ui/badge';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { ChevronUp, ChevronDown, Trash2, Plus } from 'lucide-react';
+import { CoverImage } from '../components/CoverImage';
 
 interface Question {
   id: number;
@@ -16,6 +17,8 @@ interface Question {
   prompt: string;
   position: number;
   choices?: Array<{ id: number; label: string; isCorrect: boolean }>;
+  imageFileId?: number | null;
+  image_file_id?: number | null;
 }
 
 interface Quiz {
@@ -129,6 +132,14 @@ export const QuizManageQuestionsPage: React.FC = () => {
                     <Badge variant="secondary">{question.type}</Badge>
                   </div>
                   <p className="text-sm break-words">{question.prompt}</p>
+                  {(question.imageFileId ?? question.image_file_id) ? (
+                    <CoverImage
+                      fileId={question.imageFileId ?? question.image_file_id}
+                      alt={t('quizManageQuestions.questionImageAlt')}
+                      className="mt-2 h-12 w-12 rounded"
+                      fallback={null}
+                    />
+                  ) : null}
                   {question.choices && (
                     <div className="mt-3 ml-4 space-y-1">
                       {question.choices.map((choice) => (

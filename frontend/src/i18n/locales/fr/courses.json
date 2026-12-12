@@ -283,7 +283,8 @@
     "randomize": "Randomiser les questions",
     "creating": "Création...",
     "create": "Créer le quiz",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "coverLabel": "Image de couverture"
   },
   "quizManageQuestions": {
     "loading": "Chargement...",
@@ -298,7 +299,8 @@
     "questionLabel": "Q{{number}}",
     "moveUp": "Déplacer vers le haut",
     "moveDown": "Déplacer vers le bas",
-    "remove": "Supprimer"
+    "remove": "Supprimer",
+    "questionImageAlt": "Image de la question"
   },
   "contentUpload": {
     "deleteSuccessTitle": "Succès",

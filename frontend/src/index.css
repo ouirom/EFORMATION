@@ -77,28 +77,6 @@
   @apply bg-muted-foreground/50;
 }
 
-/* Rich text editor styles */
-.ProseMirror {
-  @apply min-h-[200px] p-4 focus:outline-none;
-}
-
-.ProseMirror p.is-editor-empty:first-child::before {
-  @apply text-muted-foreground pointer-events-none float-left h-0;
-  content: attr(data-placeholder);
-}
-
-/* Video player responsive */
-.react-player {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-.player-wrapper {
-  position: relative;
-  padding-top: 56.25%; /* 16:9 Aspect Ratio */
-}
-
 /* Celebration Animations */
 @keyframes confetti-fall {
   0% {
@@ -125,16 +103,10 @@
 @keyframes bounce-in {
   0% {
     opacity: 0;
-    transform: scale(0.3);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-  70% {
-    transform: scale(0.9);
+    transform: scale(0.85);
   }
   100% {
+    opacity: 1;
     transform: scale(1);
   }
 }
@@ -187,7 +159,8 @@
 }
 
 .animate-bounce-in {
-  animation: bounce-in 0.6s ease-out forwards;
+  /* easeOutExpo: fast settle, no overshoot -- replaces the old spring-bounce keyframe */
+  animation: bounce-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-shimmer {
@@ -207,3 +180,93 @@
 .animate-score-count {
   animation: score-count 0.5s ease-out;
 }
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flame-flicker {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 2px rgba(249, 115, 22, 0.3));
+  }
+  25% {
+    transform: scale(1.08) rotate(-3deg);
+    filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.7));
+  }
+  50% {
+    transform: scale(0.97) rotate(2deg);
+    filter: drop-shadow(0 0 3px rgba(249, 115, 22, 0.4));
+  }
+  75% {
+    transform: scale(1.05) rotate(-1deg);
+    filter: drop-shadow(0 0 7px rgba(249, 115, 22, 0.6));
+  }
+}
+
+@keyframes pulse-radar {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  70% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-flame {
+  animation: flame-flicker 2s ease-in-out infinite;
+}
+
+.animate-radar {
+  animation: pulse-radar 2s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
+.animate-gradient-flow {
+  background-size: 200% 200%;
+  animation: gradient-flow 4s ease infinite;
+}
+
+.stagger-1 { animation-delay: 60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 300ms; }
+.stagger-6 { animation-delay: 360ms; }
+
+.hover-card-lift {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
+}
+.hover-card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.12), 0 4px 8px -4px rgba(0, 0, 0, 0.06);
+}
+

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import {
   DEFAULT_PLATFORM_SETTINGS,
@@ -308,7 +308,7 @@ router.get('/current/history', authenticate, authorize('admin'), async (req: Aut
        FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
        WHERE a.tenant_id = @tenantId AND a.action IN (${HISTORY_ACTIONS.map((a) => `'${a}'`).join(', ')})
        ORDER BY a.created_at DESC
-       ${IS_PG ? 'LIMIT @limit' : 'OFFSET 0 ROWS FETCH NEXT @limit ROWS ONLY'}`,
+       ${'LIMIT @limit'}`,
       { tenantId: req.user!.tenantId, limit }
     );
     res.json({
@@ -382,9 +382,7 @@ async function renameUnit(level: OrgLevel, req: AuthRequest) {
 async function insertUnit(table: string, columns: Record<string, unknown>) {
   const names = Object.keys(columns);
   const result = await DatabaseService.query<{ id: number }>(
-    IS_PG
-      ? `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map((n) => '@' + n).join(', ')}) RETURNING id`
-      : `INSERT INTO ${table} (${names.join(', ')}) OUTPUT INSERTED.id VALUES (${names.map((n) => '@' + n).join(', ')})`,
+    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map((n) => '@' + n).join(', ')}) RETURNING id`,
     columns
   );
   const rows = await DatabaseService.query<any>(`SELECT * FROM ${table} WHERE id = @id`, { id: result[0].id });

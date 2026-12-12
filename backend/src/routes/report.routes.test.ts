@@ -219,7 +219,8 @@ describe('POST /reports/generate period filter', () => {
 
     await request(makeApp()).post('/reports/generate').set('Authorization', `Bearer ${adminToken}`)
       .send({ reportType: 'enrollment_summary', format: 'json', startDate: '2026-07-01', endDate: '2026-07-23' });
-    let [query, params] = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('unique_users'));
+    const [firstQuery, params] = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('unique_users'));
+    let query = firstQuery;
     expect(query).toContain('e.enrolled_at >= @startDate');
     expect(query).toContain('e.enrolled_at < @endDate');
     expect(params.endDate).toBe('2026-07-24');

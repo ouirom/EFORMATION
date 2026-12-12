@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { resolveEntityId } from '../utils/resolvePublicId';
@@ -47,18 +47,9 @@ const formatMessageReplyTo = (msg: any) => {
 router.get('/conversations', authenticate, async (req: AuthRequest, res, next) => {
   try {
     const conversations = await DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT c.*,
+      `SELECT c.*,
                   (SELECT cm.body FROM chat_messages cm WHERE cm.conversation_id = c.id AND cm.deleted_at IS NULL ORDER BY cm.created_at DESC LIMIT 1) as last_message,
                   (SELECT cm.created_at FROM chat_messages cm WHERE cm.conversation_id = c.id AND cm.deleted_at IS NULL ORDER BY cm.created_at DESC LIMIT 1) as last_message_at,
-                  (SELECT COUNT(*) FROM chat_participants WHERE conversation_id = c.id) as participant_count
-           FROM chat_conversations c
-           JOIN chat_participants cp ON c.id = cp.conversation_id
-           WHERE cp.user_id = @userId AND c.tenant_id = @tenantId
-           ORDER BY last_message_at DESC`
-        : `SELECT c.*,
-                  (SELECT TOP 1 cm.body FROM chat_messages cm WHERE cm.conversation_id = c.id AND cm.deleted_at IS NULL ORDER BY cm.created_at DESC) as last_message,
-                  (SELECT TOP 1 cm.created_at FROM chat_messages cm WHERE cm.conversation_id = c.id AND cm.deleted_at IS NULL ORDER BY cm.created_at DESC) as last_message_at,
                   (SELECT COUNT(*) FROM chat_participants WHERE conversation_id = c.id) as participant_count
            FROM chat_conversations c
            JOIN chat_participants cp ON c.id = cp.conversation_id
@@ -158,13 +149,9 @@ router.post(
 
       // Create conversation
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO chat_conversations (tenant_id, scope, title, created_by)
+        `INSERT INTO chat_conversations (tenant_id, scope, title, created_by)
              VALUES (@tenantId, @scope, @title, @createdBy)
-             RETURNING id`
-          : `INSERT INTO chat_conversations (tenant_id, scope, title, created_by)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @scope, @title, @createdBy)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           scope,
@@ -367,13 +354,9 @@ router.post(
 
       // Create message
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO chat_messages (tenant_id, conversation_id, sender_id, body, reply_to_message_id)
+        `INSERT INTO chat_messages (tenant_id, conversation_id, sender_id, body, reply_to_message_id)
              VALUES (@tenantId, @conversationId, @senderId, @body, @replyToMessageId)
-             RETURNING id`
-          : `INSERT INTO chat_messages (tenant_id, conversation_id, sender_id, body, reply_to_message_id)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @conversationId, @senderId, @body, @replyToMessageId)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           conversationId,

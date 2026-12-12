@@ -1,11 +1,12 @@
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { Course, Module, Lesson, Content, AudienceScope, PaginationParams, FilterParams } from '../types';
 import { NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { teamAssignmentClause } from '../utils/teamAssignment';
 import { externalCourseCondition, externalEntityAssignmentClause, isExternalUser } from './external-catalog.service';
 import { logger } from '../utils/logger';
+import { CoverService } from './cover.service';
 
 interface CreateCourseDTO {
   tenantId: number;
@@ -16,6 +17,8 @@ interface CreateCourseDTO {
   duration?: number;
   audienceScope?: AudienceScope;
   prerequisites?: { courseIds?: number[]; badgeIds?: number[] };
+  /** Cover image (file_assets id of the tenant); null or undefined means no cover. */
+  coverFileId?: number | null;
   createdBy: number;
 }
 
@@ -30,6 +33,8 @@ interface UpdateCourseDTO {
   isPublished?: boolean;
   /** « Visible par les intervenants externes » (reserved catalogue, migration 049). */
   visibleToExternals?: boolean;
+  /** Cover image (file_assets id); null clears it, undefined leaves it unchanged. */
+  coverFileId?: number | null;
 }
 
 export class CourseService {
@@ -38,13 +43,9 @@ export class CourseService {
    */
   static async create(data: CreateCourseDTO): Promise<Course> {
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO courses (tenant_id, title, description, category, level, duration, audience_scope, prerequisites, created_by)
-           VALUES (@tenantId, @title, @description, @category, @level, @duration, @audienceScope, @prerequisites, @createdBy)
-           RETURNING id`
-        : `INSERT INTO courses (tenant_id, title, description, category, level, duration, audience_scope, prerequisites, created_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @title, @description, @category, @level, @duration, @audienceScope, @prerequisites, @createdBy)`,
+      `INSERT INTO courses (tenant_id, title, description, category, level, duration, audience_scope, prerequisites, cover_file_id, created_by)
+           VALUES (@tenantId, @title, @description, @category, @level, @duration, @audienceScope, @prerequisites, @coverFileId, @createdBy)
+           RETURNING id`,
       {
         tenantId: data.tenantId,
         title: data.title,
@@ -57,6 +58,7 @@ export class CourseService {
         // whose "open to everyone" meaning was previously just an accident of omission.
         audienceScope: JSON.stringify(data.audienceScope || { level: 'general' }),
         prerequisites: data.prerequisites ? JSON.stringify(data.prerequisites) : null,
+        coverFileId: data.coverFileId ?? null,
         createdBy: data.createdBy,
       }
     );
@@ -97,6 +99,8 @@ export class CourseService {
       prerequisites: db.parseJsonColumn(course.prerequisites),
       isPublished: course.is_published,
       visibleToExternals: !!course.visible_to_externals,
+      coverFileId: course.cover_file_id ?? null,
+      cover_file_id: course.cover_file_id ?? null,
       createdBy: course.created_by,
       createdAt: course.created_at,
       updatedAt: course.updated_at,
@@ -213,6 +217,8 @@ export class CourseService {
         prerequisites: db.parseJsonColumn(course.prerequisites),
         isPublished: course.is_published,
         visibleToExternals: !!course.visible_to_externals,
+        coverFileId: course.cover_file_id ?? null,
+        cover_file_id: course.cover_file_id ?? null,
         createdBy: course.created_by,
         createdAt: course.created_at,
         updatedAt: course.updated_at,
@@ -395,7 +401,7 @@ export class CourseService {
     );
 
     const lessons = await DatabaseService.query<any>(
-      `SELECT l.id, l.public_id, l.title, l.type, l.duration_min, l.position, l.is_mandatory,
+      `SELECT l.id, l.public_id, l.title, l.type, l.duration_min, l.position, l.is_mandatory, l.cover_file_id,
               m.id as module_id, m.title as module_title,
               c.id as course_id, c.public_id as course_public_id, c.title as course_title,
               lp.status as progress_status, lp.progress_percent, lp.time_spent_seconds, lp.last_accessed_at
@@ -468,6 +474,10 @@ export class CourseService {
     if (data.visibleToExternals !== undefined) {
       updateFields.push('visible_to_externals = @visibleToExternals');
       params.visibleToExternals = !!data.visibleToExternals;
+    }
+    if (data.coverFileId !== undefined) {
+      updateFields.push('cover_file_id = @coverFileId');
+      params.coverFileId = data.coverFileId;
     }
 
     if (updateFields.length > 0) {
@@ -676,6 +686,7 @@ export class CourseService {
             position: content.position,
           });
         }
+        await CoverService.refreshCoversForLesson(tenantId, newLesson.id);
       }
     }
 
@@ -711,13 +722,9 @@ export class ModuleService {
     position: number;
   }): Promise<Module> {
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO modules (tenant_id, course_id, title, position)
+      `INSERT INTO modules (tenant_id, course_id, title, position)
            VALUES (@tenantId, @courseId, @title, @position)
-           RETURNING id`
-        : `INSERT INTO modules (tenant_id, course_id, title, position)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @courseId, @title, @position)`,
+           RETURNING id`,
       data
     );
 
@@ -801,15 +808,12 @@ export class LessonService {
     presenceCheckPercent?: number | null;
     resetTimeOnReopen?: boolean;
     allowDocumentDownload?: boolean;
+    coverFileId?: number | null;
   }): Promise<Lesson> {
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO lessons (tenant_id, module_id, title, type, position, duration_min, is_mandatory, presence_check_percent, reset_time_on_reopen, allow_document_download)
-           VALUES (@tenantId, @moduleId, @title, @type, @position, @durationMin, @isMandatory, @presenceCheckPercent, @resetTimeOnReopen, @allowDocumentDownload)
-           RETURNING id`
-        : `INSERT INTO lessons (tenant_id, module_id, title, type, position, duration_min, is_mandatory, presence_check_percent, reset_time_on_reopen, allow_document_download)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @moduleId, @title, @type, @position, @durationMin, @isMandatory, @presenceCheckPercent, @resetTimeOnReopen, @allowDocumentDownload)`,
+      `INSERT INTO lessons (tenant_id, module_id, title, type, position, duration_min, is_mandatory, presence_check_percent, reset_time_on_reopen, allow_document_download, cover_file_id)
+           VALUES (@tenantId, @moduleId, @title, @type, @position, @durationMin, @isMandatory, @presenceCheckPercent, @resetTimeOnReopen, @allowDocumentDownload, @coverFileId)
+           RETURNING id`,
       {
         tenantId: data.tenantId,
         moduleId: data.moduleId,
@@ -821,6 +825,7 @@ export class LessonService {
         presenceCheckPercent: data.presenceCheckPercent ?? null,
         resetTimeOnReopen: data.resetTimeOnReopen ?? false,
         allowDocumentDownload: data.allowDocumentDownload ?? true,
+        coverFileId: data.coverFileId ?? null,
       }
     );
 
@@ -844,6 +849,7 @@ export class LessonService {
       presenceCheckPercent?: number | null;
       resetTimeOnReopen?: boolean;
       allowDocumentDownload?: boolean;
+      coverFileId?: number | null;
     }
   ): Promise<Lesson> {
     const updateFields: string[] = [];
@@ -880,6 +886,10 @@ export class LessonService {
     if (data.allowDocumentDownload !== undefined) {
       updateFields.push('allow_document_download = @allowDocumentDownload');
       params.allowDocumentDownload = data.allowDocumentDownload;
+    }
+    if (data.coverFileId !== undefined) {
+      updateFields.push('cover_file_id = @coverFileId');
+      params.coverFileId = data.coverFileId;
     }
 
     if (updateFields.length > 0) {
@@ -925,13 +935,9 @@ export class ContentService {
     position: number;
   }): Promise<Content> {
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO contents (tenant_id, lesson_id, type, title, body, file_id, url, position)
+      `INSERT INTO contents (tenant_id, lesson_id, type, title, body, file_id, url, position)
            VALUES (@tenantId, @lessonId, @type, @title, @body, @fileId, @url, @position)
-           RETURNING id`
-        : `INSERT INTO contents (tenant_id, lesson_id, type, title, body, file_id, url, position)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @lessonId, @type, @title, @body, @fileId, @url, @position)`,
+           RETURNING id`,
       {
         tenantId: data.tenantId,
         lessonId: data.lessonId,
@@ -1001,10 +1007,12 @@ export class ContentService {
     return contents[0];
   }
 
-  static async delete(tenantId: number, contentId: number): Promise<void> {
-    await DatabaseService.execute(
-      'DELETE FROM contents WHERE id = @contentId AND tenant_id = @tenantId',
+  /** Deletes a content and returns the id of its lesson (null when there was none to delete). */
+  static async delete(tenantId: number, contentId: number): Promise<number | null> {
+    const rows = await DatabaseService.query<{ lesson_id: number }>(
+      'DELETE FROM contents WHERE id = @contentId AND tenant_id = @tenantId RETURNING lesson_id',
       { contentId, tenantId }
     );
+    return rows.length > 0 ? Number(rows[0].lesson_id) : null;
   }
 }

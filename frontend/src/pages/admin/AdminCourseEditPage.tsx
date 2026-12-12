@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { FileUpload } from '@/components/ui/file-upload'
+import { CoverPicker } from '@/components/admin/CoverPicker'
 import { Progress } from '@/components/ui/progress'
 import {
   Select,
@@ -61,6 +62,8 @@ interface Lesson {
   presence_check_percent?: number | null
   reset_time_on_reopen?: boolean
   allow_document_download?: boolean
+  coverFileId?: number | null
+  cover_file_id?: number | null
   quizzes?: Quiz[]
 }
 
@@ -80,6 +83,8 @@ interface Quiz {
   show_correct_answers?: boolean
   shuffle_choices?: boolean
   randomized?: boolean
+  coverFileId?: number | null
+  cover_file_id?: number | null
   questions?: Question[]
 }
 
@@ -88,6 +93,8 @@ interface Question {
   type: 'mcq' | 'true_false' | 'short_text' | 'essay'
   prompt: string
   position: number
+  imageFileId?: number | null
+  image_file_id?: number | null
   choices?: Choice[]
 }
 
@@ -96,6 +103,14 @@ interface Choice {
   label: string
   isCorrect: boolean
 }
+
+/** Cover id of an API row, whichever casing the response uses. */
+const readCoverId = (row: { coverFileId?: number | null; cover_file_id?: number | null }) =>
+  row.coverFileId ?? row.cover_file_id ?? null
+
+/** Question image id of an API row, whichever casing the response uses. */
+const readImageId = (row: { imageFileId?: number | null; image_file_id?: number | null }) =>
+  row.imageFileId ?? row.image_file_id ?? null
 
 export default function AdminCourseEditPage() {
   const { t } = useTranslation('admin')
@@ -130,6 +145,8 @@ export default function AdminCourseEditPage() {
   const [lessonUploadFile, setLessonUploadFile] = useState<File | null>(null)
   const [lessonUploadUploading, setLessonUploadUploading] = useState(false)
   const [lessonUploadProgress, setLessonUploadProgress] = useState(0)
+  const [lessonCoverFileId, setLessonCoverFileId] = useState<number | null>(null)
+  const [lessonCoverDirty, setLessonCoverDirty] = useState(false)
   const { data: organization } = useOrganization()
   const quizDefaults = {
     passingScore: organization?.settings?.quizDefaultPassingScore ?? 70,
@@ -161,6 +178,10 @@ export default function AdminCourseEditPage() {
     choices: [{ label: '', isCorrect: false }, { label: '', isCorrect: false }],
   })
   const [quizQuestions, setQuizQuestions] = useState<Question[]>([])
+  const [quizCoverFileId, setQuizCoverFileId] = useState<number | null>(null)
+  const [quizCoverDirty, setQuizCoverDirty] = useState(false)
+  const [questionImageFileId, setQuestionImageFileId] = useState<number | null>(null)
+  const [questionImageDirty, setQuestionImageDirty] = useState(false)
 
   // Fetch course with full structure
   const { data: course, isLoading } = useQuery({
@@ -254,6 +275,7 @@ export default function AdminCourseEditPage() {
       documentFileId?: number;
       videoFileId?: number;
       linkUrl?: string;
+      coverFileId?: number;
     }) => {
       // 1. Create the lesson first
       const response = await api.post(`/lessons`, {
@@ -265,6 +287,7 @@ export default function AdminCourseEditPage() {
         presenceCheckPercent: data.presence_check_percent,
         resetTimeOnReopen: data.reset_time_on_reopen,
         allowDocumentDownload: data.allow_document_download,
+        coverFileId: data.coverFileId,
       })
       const lesson = response.data.data
 
@@ -366,6 +389,7 @@ export default function AdminCourseEditPage() {
         certificateEnabled: data.certificateEnabled,
         showCorrectAnswers: data.showCorrectAnswers,
         shuffleChoices: data.shuffleChoices,
+        coverFileId: data.coverFileId,
       })
       return response.data.data
     },
@@ -418,11 +442,12 @@ export default function AdminCourseEditPage() {
   }
 
   const createQuestionMutation = useMutation({
-    mutationFn: async (data: { quizId: number; type: string; prompt: string; choices: Choice[] }) => {
+    mutationFn: async (data: { quizId: number; type: string; prompt: string; choices: Choice[]; imageFileId?: number | null }) => {
       const response = await api.post(`/quizzes/${data.quizId}/questions`, {
         type: data.type,
         prompt: data.prompt,
         choices: data.choices.filter(c => c.label.trim() !== ''),
+        imageFileId: data.imageFileId,
       })
       return response.data.data
     },
@@ -446,10 +471,11 @@ export default function AdminCourseEditPage() {
   })
 
   const updateQuestionMutation = useMutation({
-    mutationFn: async (data: { quizId: number; questionId: number; prompt: string; choices: Choice[] }) => {
+    mutationFn: async (data: { quizId: number; questionId: number; prompt: string; choices: Choice[]; imageFileId?: number | null }) => {
       const response = await api.put(`/quizzes/${data.quizId}/questions/${data.questionId}`, {
         prompt: data.prompt,
         choices: data.choices.filter(c => c.label.trim() !== ''),
+        imageFileId: data.imageFileId,
       })
       return response.data.data
     },
@@ -512,6 +538,8 @@ export default function AdminCourseEditPage() {
   const openAddLesson = (moduleId: number) => {
     setSelectedModuleId(moduleId)
     setEditingLesson(null)
+    setLessonCoverFileId(null)
+    setLessonCoverDirty(false)
     setLessonForm({ title: '', type: 'video', duration_min: 10, is_mandatory: false, videoUrl: '', documentUrl: '', linkUrl: '', presence_check_percent: null, reset_time_on_reopen: false, allow_document_download: true })
     setLessonVideoSource('url')
     setLessonUploadFile(null)
@@ -521,6 +549,8 @@ export default function AdminCourseEditPage() {
 
   const openEditLesson = (lesson: Lesson) => {
     setEditingLesson(lesson)
+    setLessonCoverFileId(readCoverId(lesson))
+    setLessonCoverDirty(false)
     setLessonForm({
       title: lesson.title,
       type: lesson.type || 'video',
@@ -540,6 +570,8 @@ export default function AdminCourseEditPage() {
   }
 
   const resetQuizForm = () => {
+    setQuizCoverFileId(null)
+    setQuizCoverDirty(false)
     // New quizzes start from the organization's defaults (Administration > Organisation).
     setQuizForm({
       title: '',
@@ -567,6 +599,8 @@ export default function AdminCourseEditPage() {
 
   const openEditQuiz = (quiz: Quiz) => {
     setEditingQuiz(quiz)
+    setQuizCoverFileId(readCoverId(quiz))
+    setQuizCoverDirty(false)
     setSelectedLessonId(null)
     setQuizForm({
       title: quiz.title,
@@ -596,6 +630,8 @@ export default function AdminCourseEditPage() {
 
   const openAddQuestion = () => {
     setEditingQuestion(null)
+    setQuestionImageFileId(null)
+    setQuestionImageDirty(false)
     setQuestionForm({
       type: 'mcq',
       prompt: '',
@@ -606,6 +642,8 @@ export default function AdminCourseEditPage() {
 
   const openEditQuestion = (question: Question) => {
     setEditingQuestion(question)
+    setQuestionImageFileId(readImageId(question))
+    setQuestionImageDirty(false)
     setQuestionForm({
       type: question.type,
       prompt: question.prompt,
@@ -654,6 +692,8 @@ export default function AdminCourseEditPage() {
           questionId: editingQuestion.id,
           prompt: questionForm.prompt,
           choices,
+          // Sent only when changed; null clears the image.
+          imageFileId: questionImageDirty ? questionImageFileId : undefined,
         })
       } else {
         createQuestionMutation.mutate({
@@ -661,6 +701,7 @@ export default function AdminCourseEditPage() {
           type: questionForm.type,
           prompt: questionForm.prompt,
           choices,
+          imageFileId: questionImageFileId ?? undefined,
         })
       }
     }
@@ -700,6 +741,7 @@ export default function AdminCourseEditPage() {
             is_mandatory: lessonForm.is_mandatory,
             documentFileId: isDocumentUpload ? uploadedFile.id : undefined,
             videoFileId: isVideoUpload ? uploadedFile.id : undefined,
+            coverFileId: lessonCoverFileId ?? undefined,
           })
         }
       } catch (error) {
@@ -726,12 +768,15 @@ export default function AdminCourseEditPage() {
           presenceCheckPercent: lessonForm.presence_check_percent,
           resetTimeOnReopen: lessonForm.reset_time_on_reopen,
           allowDocumentDownload: lessonForm.allow_document_download,
+          // Sent only when changed in this dialog, so an unchanged cover is never resent.
+          ...(lessonCoverDirty ? { coverFileId: lessonCoverFileId } : {}),
         },
       })
     } else if (selectedModuleId) {
       createLessonMutation.mutate({
         moduleId: selectedModuleId,
         ...lessonForm,
+        coverFileId: lessonCoverFileId ?? undefined,
       })
     } else {
       console.error('No selectedModuleId!')
@@ -759,6 +804,12 @@ export default function AdminCourseEditPage() {
     }
     if (quizForm.badge_id !== null && quizForm.badge_id !== undefined) {
       quizData.badgeId = quizForm.badge_id;
+    }
+
+    if (editingQuiz) {
+      if (quizCoverDirty) quizData.coverFileId = quizCoverFileId
+    } else if (quizCoverFileId) {
+      quizData.coverFileId = quizCoverFileId
     }
 
     if (editingQuiz) {
@@ -1062,6 +1113,13 @@ export default function AdminCourseEditPage() {
                 placeholder={t('courseEdit.lessonDialog.titlePlaceholder')}
               />
             </div>
+            <CoverPicker
+              value={lessonCoverFileId}
+              onChange={(id) => { setLessonCoverFileId(id); setLessonCoverDirty(true) }}
+              label={t('cover.lessonLabel')}
+              folder="covers"
+              disabled={lessonUploadUploading}
+            />
             <div>
               <Label htmlFor="lesson-type">{t('courseEdit.lessonDialog.contentType')}</Label>
               <Select
@@ -1340,6 +1398,12 @@ export default function AdminCourseEditPage() {
                 placeholder={t('courseEdit.quizDialog.titlePlaceholder')}
               />
             </div>
+            <CoverPicker
+              value={quizCoverFileId}
+              onChange={(id) => { setQuizCoverFileId(id); setQuizCoverDirty(true) }}
+              label={t('cover.quizLabel')}
+              folder="covers"
+            />
             <div>
               <Label htmlFor="quiz-description">{t('courseEdit.quizDialog.description')}</Label>
               <Input
@@ -1630,6 +1694,14 @@ export default function AdminCourseEditPage() {
                 placeholder={t('courseEdit.questionDialog.questionPlaceholder')}
               />
             </div>
+
+            <CoverPicker
+              value={questionImageFileId}
+              onChange={(id) => { setQuestionImageFileId(id); setQuestionImageDirty(true) }}
+              label={t('cover.questionLabel')}
+              hint={t('cover.questionHint')}
+              folder="quizzes"
+            />
 
             {/* Choices for MCQ */}
             {questionForm.type === 'mcq' && (

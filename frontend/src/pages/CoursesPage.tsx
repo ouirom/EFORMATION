@@ -29,15 +29,20 @@ import {
   CheckCircle,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { categoryGradient, useCategoryLabel } from '@/lib/categories'
+import { FavoriteButton } from '@/components/FavoriteButton'
 import { formatDuration, dateLocale } from '@/lib/utils'
+import { CoverImage } from '@/components/CoverImage'
 
 export default function CoursesPage() {
   const { t } = useTranslation('courses')
+  const categoryLabel = useCategoryLabel()
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
   const [level, setLevel] = useState('all')
   const [activeTab, setActiveTab] = useState('all')
+  const [quickFilter, setQuickFilter] = useState<'all' | 'short' | 'mandatory' | 'in_progress'>('all')
 
   // Fetch all courses (catalogue)
   const { data, isLoading, error } = useQuery({
@@ -130,14 +135,22 @@ export default function CoursesPage() {
   // Get completed courses
   const completedCourses = enrichedAssignedCourses.filter((c: any) => c.isCompleted)
 
-  // Filter courses based on level
-  const filteredCourses = level === 'all' 
-    ? enrichedCourses 
-    : enrichedCourses.filter((c: any) => c.level === level)
+  // Filter courses based on level & quickFilter
+  const applyQuickFilter = (list: any[]) => {
+    return list.filter((c: any) => {
+      if (level !== 'all' && c.level !== level) return false;
+      if (quickFilter === 'short') {
+        const dur = typeof c.duration === 'number' ? c.duration : parseInt(c.duration || '0', 10);
+        if (dur > 30) return false;
+      }
+      if (quickFilter === 'mandatory' && !c.isMandatory && !c.required) return false;
+      if (quickFilter === 'in_progress' && (c.isCompleted || !c.progress || c.progress === 0)) return false;
+      return true;
+    });
+  };
 
-  const filteredAssignedCourses = level === 'all'
-    ? enrichedAssignedCourses
-    : enrichedAssignedCourses.filter((c: any) => c.level === level)
+  const filteredCourses = applyQuickFilter(enrichedCourses);
+  const filteredAssignedCourses = applyQuickFilter(enrichedAssignedCourses);
 
   return (
     <div className="space-y-6">
@@ -177,7 +190,7 @@ export default function CoursesPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger className="w-[160px]">
                 <SelectValue placeholder={t('list.categoryPlaceholder')} />
@@ -185,7 +198,7 @@ export default function CoursesPage() {
               <SelectContent>
                 <SelectItem value="all">{t('list.allCategories')}</SelectItem>
                 {courseCategories.map((cat: any) => (
-                  <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                  <SelectItem key={cat.id} value={cat.id}>{categoryLabel(cat.id)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -219,10 +232,54 @@ export default function CoursesPage() {
           </div>
         </div>
 
+        {/* Quick Filter Chips */}
+        <div className="flex items-center gap-2 flex-wrap -mt-2 mb-6">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">Raccourcis :</span>
+          <Button
+            type="button"
+            variant={quickFilter === 'all' ? 'default' : 'outline'}
+            size="sm"
+            className="h-7 text-xs rounded-full transition-all duration-200 active:scale-95 hover:shadow-xs"
+            onClick={() => setQuickFilter('all')}
+          >
+            Tous
+          </Button>
+          <Button
+            type="button"
+            variant={quickFilter === 'mandatory' ? 'default' : 'outline'}
+            size="sm"
+            className={`h-7 text-xs rounded-full flex items-center gap-1.5 transition-all duration-200 active:scale-95 hover:shadow-xs ${quickFilter === 'mandatory' ? 'bg-amber-500 hover:bg-amber-600 text-white' : ''}`}
+            onClick={() => setQuickFilter(quickFilter === 'mandatory' ? 'all' : 'mandatory')}
+          >
+            <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+            Obligatoires
+          </Button>
+          <Button
+            type="button"
+            variant={quickFilter === 'short' ? 'default' : 'outline'}
+            size="sm"
+            className="h-7 text-xs rounded-full flex items-center gap-1.5 transition-all duration-200 active:scale-95 hover:shadow-xs"
+            onClick={() => setQuickFilter(quickFilter === 'short' ? 'all' : 'short')}
+          >
+            <Clock className="h-3 w-3" />
+            Courts (&le; 30 min)
+          </Button>
+          <Button
+            type="button"
+            variant={quickFilter === 'in_progress' ? 'default' : 'outline'}
+            size="sm"
+            className="h-7 text-xs rounded-full flex items-center gap-1.5 transition-all duration-200 active:scale-95 hover:shadow-xs"
+            onClick={() => setQuickFilter(quickFilter === 'in_progress' ? 'all' : 'in_progress')}
+          >
+            <Play className="h-3 w-3" />
+            En cours
+          </Button>
+        </div>
+
         <TabsContent value="all">
           {filteredCourses.length > 0 ? (
             view === 'grid' ? (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 animate-fade-in-up">
                 {filteredCourses.map((course: any) => (
                   <CourseGridCard key={course.id} course={course} />
                 ))}
@@ -320,6 +377,7 @@ export default function CoursesPage() {
 }
 
 function CourseGridCard({ course, showAssignment = false, isCompleted = false }: { course: any; showAssignment?: boolean; isCompleted?: boolean }) {
+  const categoryLabel = useCategoryLabel()
   const { t } = useTranslation('courses')
   const levelColors: Record<string, string> = {
     beginner: 'bg-green-100 text-green-800',
@@ -328,36 +386,52 @@ function CourseGridCard({ course, showAssignment = false, isCompleted = false }:
   }
 
   return (
-    <Card className={`overflow-hidden group hover:shadow-lg transition-shadow ${isCompleted ? 'border-green-300' : ''}`}>
-      <div className={`h-40 flex items-center justify-center relative ${isCompleted ? 'bg-gradient-to-br from-green-100 to-green-50' : 'bg-gradient-to-br from-primary/20 to-primary/5'}`}>
-        <BookOpen className={`h-12 w-12 ${isCompleted ? 'text-green-600' : 'text-primary'}`} />
+    <Card className={`overflow-hidden group hover-card-lift border-border/80 hover:border-primary/40 transition-all duration-300 ${isCompleted ? 'border-green-300 dark:border-green-800' : ''}`}>
+      <div className={`h-40 flex items-center justify-center relative overflow-hidden ${isCompleted ? 'bg-gradient-to-br from-green-600 to-emerald-700 text-white' : `bg-gradient-to-br ${categoryGradient(course.category)} text-white`}`}>
+        <CoverImage
+          fileId={course.coverFileId ?? course.cover_file_id}
+          alt={course.title}
+          className="h-full w-full"
+          fallback={
+            <div className="flex flex-col items-center group-hover:scale-110 transition-transform duration-300">
+              <BookOpen className="h-12 w-12 text-white/90 mb-1" />
+              <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">{categoryLabel(course.category)}</span>
+            </div>
+          }
+        />
+        
+        {/* Favorite Button on top-left */}
+        <div className="absolute top-3 left-3 z-20">
+          <FavoriteButton type="course" id={course.id} size="icon" showLabel={false} />
+        </div>
+
         {isCompleted && (
-          <div className="absolute inset-0 bg-green-600/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className="absolute inset-0 bg-green-700/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-10 backdrop-blur-[2px]">
             <div className="text-center">
-              <CheckCircle className="h-12 w-12 text-white mx-auto mb-2" />
+              <CheckCircle className="h-12 w-12 text-white mx-auto mb-2 animate-bounce-in" />
               <p className="text-white font-semibold">{t('list.card.completedFully')}</p>
             </div>
           </div>
         )}
         {!isCompleted && (
-          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center z-10 backdrop-blur-[2px]">
             <Link to={`/courses/${course.publicId}`}>
-              <Button>
+              <Button className="transform scale-90 group-hover:scale-100 transition-transform duration-300 shadow-lg">
                 <Play className="h-4 w-4 mr-2" />
                 {t('list.card.start')}
               </Button>
             </Link>
           </div>
         )}
-        <div className="absolute top-3 right-3 flex flex-col gap-1">
+        <div className="absolute top-3 right-3 flex flex-col gap-1 z-20">
           {isCompleted && (
-            <Badge className="bg-green-600 text-white">{t('list.card.completed')}</Badge>
+            <Badge className="bg-green-600 text-white shadow-xs">{t('list.card.completed')}</Badge>
           )}
           {showAssignment && course.isMandatory && (
-            <Badge variant="destructive">{t('list.card.mandatory')}</Badge>
+            <Badge variant="destructive" className="shadow-xs">{t('list.card.mandatory')}</Badge>
           )}
           {showAssignment && course.dueDate && (
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-xs shadow-xs">
               {t('list.card.dueDate', { date: new Date(course.dueDate).toLocaleDateString(dateLocale()) })}
             </Badge>
           )}
@@ -365,14 +439,14 @@ function CourseGridCard({ course, showAssignment = false, isCompleted = false }:
       </div>
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2 mb-2">
-          <Badge variant="outline">{course.category || t('list.card.defaultCategory')}</Badge>
+          <Badge variant="outline">{categoryLabel(course.category)}</Badge>
           {course.level && (
             <span className={`text-xs px-2 py-0.5 rounded-full ${levelColors[course.level] || levelColors.beginner}`}>
               {course.level === 'beginner' ? t('list.levels.beginner') : course.level === 'advanced' ? t('list.levels.advanced') : t('list.levels.intermediate')}
             </span>
           )}
         </div>
-        <CardTitle className="text-lg line-clamp-2">{course.title}</CardTitle>
+        <CardTitle className="text-lg line-clamp-2 group-hover:text-primary transition-colors">{course.title}</CardTitle>
         <CardDescription className="line-clamp-2">{course.description}</CardDescription>
       </CardHeader>
       <CardContent className="pb-2">
@@ -397,7 +471,7 @@ function CourseGridCard({ course, showAssignment = false, isCompleted = false }:
           </div>
         ) : (
           <Link to={`/courses/${course.publicId}`} className="w-full">
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full group-hover:border-primary/50 group-hover:bg-primary/5 transition-all">
               {t('list.card.viewDetail')}
             </Button>
           </Link>
@@ -408,14 +482,23 @@ function CourseGridCard({ course, showAssignment = false, isCompleted = false }:
 }
 
 function CourseListCard({ course, showAssignment = false, isCompleted = false }: { course: any; showAssignment?: boolean; isCompleted?: boolean }) {
+  const categoryLabel = useCategoryLabel()
   const { t } = useTranslation('courses')
   return (
-    <Card className={`overflow-hidden ${isCompleted ? 'border-green-300 bg-green-50' : ''}`}>
+    <Card className={`overflow-hidden hover:translate-x-1.5 hover:shadow-md transition-all duration-200 group border-border/80 hover:border-primary/40 ${isCompleted ? 'border-green-300 bg-green-50/30' : ''}`}>
       <div className="flex flex-col md:flex-row">
-        <div className={`w-full md:w-56 h-32 md:h-auto flex items-center justify-center relative ${isCompleted ? 'bg-gradient-to-br from-green-100 to-green-50' : 'bg-gradient-to-br from-primary/20 to-primary/5'}`}>
-          <BookOpen className={`h-8 w-8 ${isCompleted ? 'text-green-600' : 'text-primary'}`} />
+        <div className={`w-full md:w-56 h-32 md:h-auto flex items-center justify-center relative shrink-0 overflow-hidden ${isCompleted ? 'bg-gradient-to-br from-green-600 to-emerald-700 text-white' : `bg-gradient-to-br ${categoryGradient(course.category)} text-white`}`}>
+          <CoverImage
+            fileId={course.coverFileId ?? course.cover_file_id}
+            alt={course.title}
+            className="h-full w-full"
+            fallback={<BookOpen className="h-8 w-8 text-white/90 group-hover:scale-110 transition-transform duration-300" />}
+          />
+          <div className="absolute top-2 left-2 z-10">
+            <FavoriteButton type="course" id={course.id} size="icon" showLabel={false} />
+          </div>
           {isCompleted && (
-            <CheckCircle className="absolute h-6 w-6 text-green-600 top-2 right-2" />
+            <CheckCircle className="absolute h-6 w-6 text-white top-2 right-2" />
           )}
           {showAssignment && course.isMandatory && (
             <Badge variant="destructive" className="absolute top-2 right-2">
@@ -427,7 +510,7 @@ function CourseListCard({ course, showAssignment = false, isCompleted = false }:
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <Badge variant="outline">{course.category || t('list.card.defaultCategory')}</Badge>
+                <Badge variant="outline">{categoryLabel(course.category)}</Badge>
                 {isCompleted && (
                   <Badge className="bg-green-600 text-white">{t('list.card.completed')}</Badge>
                 )}
@@ -437,7 +520,7 @@ function CourseListCard({ course, showAssignment = false, isCompleted = false }:
                   </Badge>
                 )}
               </div>
-              <h3 className="font-semibold text-lg">{course.title}</h3>
+              <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">{course.title}</h3>
               <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                 {course.description}
               </p>
@@ -473,8 +556,8 @@ function CourseListCard({ course, showAssignment = false, isCompleted = false }:
               </div>
             ) : (
               <Link to={`/courses/${course.publicId}`}>
-                <Button>
-                  <Play className="h-4 w-4 mr-2" />
+                <Button className="group-hover:shadow-md transition-all">
+                  <Play className="h-4 w-4 mr-2 group-hover:translate-x-0.5 transition-transform" />
                   {course.enrolled ? t('list.card.continue') : t('list.card.start')}
                 </Button>
               </Link>
@@ -482,7 +565,7 @@ function CourseListCard({ course, showAssignment = false, isCompleted = false }:
           </div>
           {!isCompleted && course.enrolled && course.progress > 0 && (
             <div className="mt-3">
-              <Progress value={course.progress} className="h-1.5" />
+              <Progress value={course.progress} className="h-1.5 transition-all duration-500" />
             </div>
           )}
         </div>

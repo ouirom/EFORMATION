@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { LessonService, CourseService } from '../services/course.service';
+import { CoverService } from '../services/cover.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { DatabaseService } from '../services/database.service';
 import { AuditService } from '../services/audit.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { resolveEntityId } from '../utils/resolvePublicId';
 import { guardExternalCatalog } from '../services/external-catalog.service';
@@ -162,10 +163,12 @@ router.post(
     body('presenceCheckPercent').optional({ nullable: true }).isInt({ min: 0, max: 100 }),
     body('resetTimeOnReopen').optional().isBoolean(),
     body('allowDocumentDownload').optional().isBoolean(),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);
+      const coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
 
       let position = req.body.position;
       if (position === undefined) {
@@ -187,7 +190,9 @@ router.post(
         presenceCheckPercent: req.body.presenceCheckPercent,
         resetTimeOnReopen: req.body.resetTimeOnReopen,
         allowDocumentDownload: req.body.allowDocumentDownload,
+        coverFileId,
       });
+      await CoverService.refreshCoversForLesson(req.user!.tenantId, lesson.id);
 
       res.status(201).json({ success: true, data: lesson });
     } catch (error) {
@@ -213,11 +218,14 @@ router.put(
     body('presenceCheckPercent').optional({ nullable: true }).isInt({ min: 0, max: 100 }),
     body('resetTimeOnReopen').optional().isBoolean(),
     body('allowDocumentDownload').optional().isBoolean(),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);
       const lessonId = parseInt(req.params.id, 10);
+      // Not sent: undefined (cover untouched); null: clear it; otherwise a file of this tenant.
+      const coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
 
       const lesson = await LessonService.update(
         req.user!.tenantId,
@@ -231,6 +239,7 @@ router.put(
           presenceCheckPercent: req.body.presenceCheckPercent,
           resetTimeOnReopen: req.body.resetTimeOnReopen,
           allowDocumentDownload: req.body.allowDocumentDownload,
+          coverFileId,
         }
       );
 
@@ -341,9 +350,7 @@ router.post('/:id/start', authenticate, async (req: AuthRequest, res, next) => {
     } else {
       // First time this user touches ANY lesson in this course? Log a course start.
       const anyProgressInCourse = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `SELECT id FROM lesson_progress WHERE user_id = @userId AND tenant_id = @tenantId AND course_id = @courseId LIMIT 1`
-          : `SELECT TOP 1 id FROM lesson_progress WHERE user_id = @userId AND tenant_id = @tenantId AND course_id = @courseId`,
+        `SELECT id FROM lesson_progress WHERE user_id = @userId AND tenant_id = @tenantId AND course_id = @courseId LIMIT 1`,
         { userId, tenantId, courseId }
       );
       if (anyProgressInCourse.length === 0) {
@@ -636,13 +643,9 @@ router.post(
       const userId = req.user!.id;
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO lesson_comments (tenant_id, lesson_id, user_id, body)
+        `INSERT INTO lesson_comments (tenant_id, lesson_id, user_id, body)
              VALUES (@tenantId, @lessonId, @userId, @body)
-             RETURNING id`
-          : `INSERT INTO lesson_comments (tenant_id, lesson_id, user_id, body)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @lessonId, @userId, @body)`,
+             RETURNING id`,
         { tenantId, lessonId, userId, body: req.body.body }
       );
 

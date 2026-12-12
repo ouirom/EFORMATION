@@ -1,6 +1,6 @@
 import { DatabaseService } from './database.service';
 import { NotificationService } from './notification.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { ForbiddenError, NotFoundError, BadRequestError } from '../middleware/error.middleware';
 import { logger } from '../utils/logger';
 
@@ -69,13 +69,9 @@ export class PendingNotificationService {
     }
 
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO pending_notifications (tenant_id, user_id, event_type, subject, body, action_url, metadata, triggered_by)
+      `INSERT INTO pending_notifications (tenant_id, user_id, event_type, subject, body, action_url, metadata, triggered_by)
            VALUES (@tenantId, @userId, @eventType, @subject, @body, @actionUrl, @metadata, @triggeredBy)
-           RETURNING id`
-        : `INSERT INTO pending_notifications (tenant_id, user_id, event_type, subject, body, action_url, metadata, triggered_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @userId, @eventType, @subject, @body, @actionUrl, @metadata, @triggeredBy)`,
+           RETURNING id`,
       {
         tenantId: payload.tenantId,
         userId: payload.userId,

@@ -1,4 +1,5 @@
 services:
+  # La base est créée MANUELLEMENT (schéma + migrations) : voir db/README.md.
   postgres:
     image: postgres:16-alpine
     environment:
@@ -7,7 +8,6 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./db/bci_lms_schema_postgres.sql:/docker-entrypoint-initdb.d/01-schema.sql
     ports:
       - "5432:5432"
     healthcheck:
@@ -16,22 +16,17 @@ services:
       timeout: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       NODE_ENV: production
-      DB_CLIENT: pg
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: db_eformation
       DB_USER: postgres
       DB_PASSWORD: postgres
-      REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
@@ -39,16 +34,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
     volumes:
-      - backend_uploads:/app/uploads
+      - backend_uploads:/app/backend/uploads
     ports:
       - "3001:3001"
 
   frontend:
     build:
-      context: ./frontend
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3001/api/v1}
     depends_on:

@@ -13,6 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Loader2, Eye, EyeOff, Zap, AlarmClock, KeyRound, ShieldCheck, ShieldAlert, Briefcase, ArrowRight } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { useBranding, useBrandPrimaryColor } from '@/lib/branding'
+import { DEFAULT_PRIMARY_COLOR, sidebarThemeVars, staffPanelColor } from '@/lib/sidebarTheme'
+import { normalizeHexColor } from '@/lib/externalTheme'
+import { cn } from '@/lib/utils'
 import { SessionReplacedBanner } from '@/components/auth/SessionReplacedBanner'
 
 // Comptes de démonstration — connexion en un clic
@@ -100,6 +103,12 @@ export default function LoginPage() {
   const orgName = branding?.name || 'E-Formation'
   const accent = branding?.primaryColor || 'hsl(var(--primary))'
   const accentSoft = branding?.secondaryColor || accent
+  // « Couleur du menu et des panneaux » (Personnalisation) : colore le bloc gauche,
+  // null = fond clair par défaut. Le logo reste sur sa carte blanche.
+  const panelColor = staffPanelColor(branding?.sidebarColor)
+  const panelStyle = panelColor
+    ? (sidebarThemeVars(panelColor, normalizeHexColor(branding?.primaryColor, DEFAULT_PRIMARY_COLOR)) as React.CSSProperties)
+    : undefined
 
   const busy = isLoading || quickLoading !== null
 
@@ -168,7 +177,16 @@ export default function LoginPage() {
     <div className="min-h-screen grid lg:grid-cols-2">
       {/* Bloc gauche — logo de l'organisation, bienvenue, description, copyright.
           Fond clair : les logos sont en général prévus pour un fond blanc. */}
-      <div className="hidden lg:flex relative overflow-hidden flex-col justify-between bg-gradient-to-br from-white via-slate-50 to-primary/10 border-r border-slate-200 p-12 text-slate-900">
+      <div
+        className={cn(
+          'hidden lg:flex relative overflow-hidden flex-col justify-between border-r p-12',
+          panelColor
+            ? 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
+            : 'bg-gradient-to-br from-white via-slate-50 to-primary/10 border-slate-200 text-slate-900'
+        )}
+        style={panelStyle}
+        data-testid="login-brand-panel"
+      >
         {/* Arcs décoratifs aux couleurs de l'organisation */}
         <svg
           aria-hidden="true"
@@ -203,7 +221,7 @@ export default function LoginPage() {
               <div className="h-12 w-12 rounded-xl bg-primary flex items-center justify-center">
                 <span className="text-2xl font-bold text-primary-foreground">E</span>
               </div>
-              <span className="text-2xl font-bold text-primary">E-Formation</span>
+              <span className={cn('text-2xl font-bold', panelColor ? 'text-[color:var(--sb-fg)]' : 'text-primary')}>E-Formation</span>
             </div>
           )}
         </Link>
@@ -214,15 +232,15 @@ export default function LoginPage() {
             className="mb-6 h-1.5 w-16 rounded-full"
             style={{ background: `linear-gradient(90deg, ${accent}, ${accentSoft})` }}
           />
-          <h1 className="text-4xl font-bold leading-tight mb-4 text-slate-900">
+          <h1 className={cn('text-4xl font-bold leading-tight mb-4', panelColor ? 'text-[color:var(--sb-fg)]' : 'text-slate-900')}>
             {branding?.name ? t('brand.welcomeTitleOrg', { name: branding.name }) : t('brand.welcomeTitle')}
           </h1>
-          <p className="text-lg text-slate-600 leading-relaxed">
+          <p className={cn('text-lg leading-relaxed', panelColor ? 'text-[color:var(--sb-muted)]' : 'text-slate-600')}>
             {t('brand.welcomeDescription')}
           </p>
         </div>
 
-        <p className="relative text-sm text-slate-500">
+        <p className={cn('relative text-sm', panelColor ? 'text-[color:var(--sb-muted)]' : 'text-slate-500')}>
           {t('brand.copyright', { year: new Date().getFullYear() })}
         </p>
       </div>

@@ -6,7 +6,7 @@ import { authenticate, authorize, AuthRequest } from '../middleware/auth.middlew
 import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { logger } from '../utils/logger';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { config } from '../config';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 
@@ -99,14 +99,10 @@ router.get('/:id', authenticate, authorize('admin'), async (req: AuthRequest, re
 
     // Get recent deliveries
     const deliveries = await DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT * FROM webhook_deliveries
+      `SELECT * FROM webhook_deliveries
            WHERE webhook_id = @webhookId
            ORDER BY created_at DESC
-           LIMIT 10`
-        : `SELECT TOP 10 * FROM webhook_deliveries
-           WHERE webhook_id = @webhookId
-           ORDER BY created_at DESC`,
+           LIMIT 10`,
       { webhookId }
     );
 
@@ -146,13 +142,9 @@ router.post(
       const webhookSecret = secret || crypto.randomBytes(32).toString('hex');
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO webhooks (tenant_id, name, url, events, secret, headers, created_by)
+        `INSERT INTO webhooks (tenant_id, name, url, events, secret, headers, created_by)
              VALUES (@tenantId, @name, @url, @events, @secret, @headers, @createdBy)
-             RETURNING id`
-          : `INSERT INTO webhooks (tenant_id, name, url, events, secret, headers, created_by)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @name, @url, @events, @secret, @headers, @createdBy)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           name,

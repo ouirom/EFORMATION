@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, param, query, validationResult } from 'express-validator';
 import { CourseService, ModuleService, LessonService, ContentService } from '../services/course.service';
 import { CategoryService } from '../services/category.service';
+import { CoverService } from '../services/cover.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, ForbiddenError } from '../middleware/error.middleware';
 import { AuditService } from '../services/audit.service';
@@ -73,10 +74,12 @@ router.post(
     body('duration').optional().toInt(),
     body('audienceScope').optional().isObject(),
     body('prerequisites').optional().isObject(),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   async (req: AuthRequest, res, next) => {
     try {
       validate(req);
+      const coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
 
       const course = await CourseService.create({
         tenantId: req.user!.tenantId,
@@ -87,6 +90,7 @@ router.post(
         duration: req.body.duration ? parseInt(req.body.duration, 10) : undefined,
         audienceScope: req.body.audienceScope,
         prerequisites: req.body.prerequisites,
+        coverFileId,
         createdBy: req.user!.id,
       });
 
@@ -290,6 +294,7 @@ router.put(
     body('prerequisites').optional().isObject(),
     body('isPublished').optional().isBoolean(),
     body('visibleToExternals').optional().isBoolean().toBoolean(),
+    body('coverFileId').optional({ nullable: true }).isInt({ min: 1 }),
   ],
   async (req: AuthRequest, res, next) => {
     try {
@@ -297,6 +302,8 @@ router.put(
 
       const courseId = parseInt(req.params.id, 10);
       const data = { ...req.body };
+      // Not sent: undefined (cover untouched); null: clear it; otherwise a file of this tenant.
+      data.coverFileId = await CoverService.resolveCoverFileId(req.user!.tenantId, req.body.coverFileId);
       if (data.category !== undefined) {
         // '' clears the category (stored as NULL); anything else must be a known code.
         data.category = await CategoryService.resolveForCourse(req.user!.tenantId, data.category);

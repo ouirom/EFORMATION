@@ -34,6 +34,10 @@ const REQUIRED_COLUMNS: { table: string; column: string; migration: string }[] =
   { table: 'tenant_settings', column: 'external_allow_entity_proposal', migration: '048_external_entities' },
   { table: 'courses', column: 'visible_to_externals', migration: '049_external_catalogue' },
   { table: 'external_entities', column: 'referent_user_id', migration: '050_external_referents' },
+  { table: 'courses', column: 'cover_file_id', migration: '051_cover_images' },
+  { table: 'lessons', column: 'cover_file_id', migration: '051_cover_images' },
+  { table: 'quizzes', column: 'cover_file_id', migration: '051_cover_images' },
+  { table: 'questions', column: 'image_file_id', migration: '051_cover_images' },
 ];
 
 /** Returns the migrations that still need to run (empty when the schema is up to date). */

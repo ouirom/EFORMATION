@@ -67,6 +67,8 @@ export interface Course {
   isPublished: boolean;
   /** Reserved catalogue: shown to external participants (migration 049). */
   visibleToExternals?: boolean;
+  /** Cover image (file_assets id), see migration 051. */
+  coverFileId?: number | null;
   createdBy?: number;
   createdAt: Date;
   updatedAt: Date;
@@ -102,6 +104,8 @@ export interface Lesson {
   position: number;
   durationMin?: number;
   isMandatory?: boolean;
+  /** Cover image (file_assets id), see migration 051. */
+  coverFileId?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

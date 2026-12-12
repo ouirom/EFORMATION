@@ -6,7 +6,7 @@ import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { AuditService } from '../services/audit.service';
 import { ReminderService } from '../services/reminder.service';
 import { PendingNotificationService } from '../services/pending-notification.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { teamAssignmentClause, teamAssignmentClauseForUserRow } from '../utils/teamAssignment';
@@ -177,7 +177,7 @@ router.post(
           `SELECT id FROM course_assignments
            WHERE tenant_id = @tenantId AND course_id = @courseId
            AND assignment_type = @assignmentType AND target_id = @targetId
-           AND (lesson_id = @lessonId OR (lesson_id IS NULL AND @lessonId${IS_PG ? '::bigint' : ''} IS NULL))`,
+           AND (lesson_id = @lessonId OR (lesson_id IS NULL AND @lessonId${'::bigint'} IS NULL))`,
           {
             tenantId: req.user!.tenantId,
             courseId,
@@ -189,13 +189,9 @@ router.post(
 
         if (existing.length === 0) {
           const result = await DatabaseService.query<{ id: number }>(
-            IS_PG
-              ? `INSERT INTO course_assignments (tenant_id, course_id, lesson_id, assignment_type, target_id, target_role, is_mandatory, due_date, assigned_by)
+            `INSERT INTO course_assignments (tenant_id, course_id, lesson_id, assignment_type, target_id, target_role, is_mandatory, due_date, assigned_by)
                  VALUES (@tenantId, @courseId, @lessonId, @assignmentType, @targetId, @targetRole, @isMandatory, @dueDate, @assignedBy)
-                 RETURNING id`
-              : `INSERT INTO course_assignments (tenant_id, course_id, lesson_id, assignment_type, target_id, target_role, is_mandatory, due_date, assigned_by)
-                 OUTPUT INSERTED.id
-                 VALUES (@tenantId, @courseId, @lessonId, @assignmentType, @targetId, @targetRole, @isMandatory, @dueDate, @assignedBy)`,
+                 RETURNING id`,
             {
               tenantId: req.user!.tenantId,
               courseId,

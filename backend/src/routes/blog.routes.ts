@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest, ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 
@@ -178,15 +178,10 @@ router.post(
         .replace(/(^-|-$)/g, '');
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO blog_posts (tenant_id, title, slug, body, author_id, category_id, status, featured_image_id, published_at)
+        `INSERT INTO blog_posts (tenant_id, title, slug, body, author_id, category_id, status, featured_image_id, published_at)
              VALUES (@tenantId, @title, @slug, @body, @authorId, @categoryId, @status, @featuredImageId,
                      CASE WHEN @status = 'published' THEN ${db.now()} ELSE NULL END)
-             RETURNING id`
-          : `INSERT INTO blog_posts (tenant_id, title, slug, body, author_id, category_id, status, featured_image_id, published_at)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @title, @slug, @body, @authorId, @categoryId, @status, @featuredImageId,
-                     CASE WHEN @status = 'published' THEN SYSUTCDATETIME() ELSE NULL END)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           title,
@@ -376,13 +371,9 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO blog_categories (tenant_id, name, slug)
+        `INSERT INTO blog_categories (tenant_id, name, slug)
              VALUES (@tenantId, @name, @slug)
-             RETURNING id`
-          : `INSERT INTO blog_categories (tenant_id, name, slug)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @name, @slug)`,
+             RETURNING id`,
         { tenantId: req.user!.tenantId, name: req.body.name, slug }
       );
 
@@ -446,13 +437,9 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO blog_tags (tenant_id, name, slug)
+        `INSERT INTO blog_tags (tenant_id, name, slug)
              VALUES (@tenantId, @name, @slug)
-             RETURNING id`
-          : `INSERT INTO blog_tags (tenant_id, name, slug)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @name, @slug)`,
+             RETURNING id`,
         { tenantId: req.user!.tenantId, name: req.body.name, slug }
       );
 
@@ -546,13 +533,9 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO blog_comments (tenant_id, post_id, user_id, body, parent_id)
+        `INSERT INTO blog_comments (tenant_id, post_id, user_id, body, parent_id)
              VALUES (@tenantId, @postId, @userId, @body, @parentId)
-             RETURNING id`
-          : `INSERT INTO blog_comments (tenant_id, post_id, user_id, body, parent_id)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @postId, @userId, @body, @parentId)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           postId,

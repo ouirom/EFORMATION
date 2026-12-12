@@ -131,7 +131,7 @@ describe('login lockout', () => {
     expect(response.status).toBe(423);
     expect(response.body.error.code).toBe('ACCOUNT_LOCKED');
     expect(response.body.error.message).toContain('20 minutes');
-    // Minutes inlined into the date arithmetic (mssql dialect under test, pg in the app).
+    // Minutes inlined into the date arithmetic.
     expect(executed('locked_until =')[0][0]).toMatch(/minute.*20|20.*minute/);
   });
 

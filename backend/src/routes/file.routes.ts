@@ -9,7 +9,7 @@ import { authenticate, authorize, AuthRequest, UserPayload, ROLE_HIERARCHY, veri
 import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from '../middleware/error.middleware';
 import { config } from '../config';
-import { IS_PG } from '../database/db-helpers';
+
 import { logger } from '../utils/logger';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { issueStreamToken, resolveStreamToken } from '../utils/streamTokens';
@@ -183,13 +183,9 @@ router.post('/upload', authenticate, upload.single('file'), async (req: AuthRequ
 
     // Save to database
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
+      `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
            VALUES (@tenantId, @filename, @mimeType, @sizeBytes, @storageKey, @createdBy)
-           RETURNING id`
-        : `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @filename, @mimeType, @sizeBytes, @storageKey, @createdBy)`,
+           RETURNING id`,
       {
         tenantId: req.user!.tenantId,
         filename: file.originalname,
@@ -270,13 +266,9 @@ router.post('/upload-multiple', authenticate, upload.array('files', 10), async (
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
+        `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
              VALUES (@tenantId, @filename, @mimeType, @sizeBytes, @storageKey, @createdBy)
-             RETURNING id`
-          : `INSERT INTO file_assets (tenant_id, filename, mime_type, size_bytes, storage_key, created_by)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @filename, @mimeType, @sizeBytes, @storageKey, @createdBy)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           filename: file.originalname,
@@ -582,11 +574,7 @@ router.get('/folders', authenticate, async (req: AuthRequest, res, next) => {
     // (see POST /upload), so the folder is the first path segment. Real,
     // computed list rather than the unconditional [] this used to return.
     const rows = await DatabaseService.query<{ folder: string }>(
-      IS_PG
-        ? `SELECT DISTINCT split_part(storage_key, '/', 1) as folder
-           FROM file_assets WHERE tenant_id = @tenantId
-           ORDER BY folder`
-        : `SELECT DISTINCT LEFT(storage_key, CHARINDEX('/', storage_key + '/') - 1) as folder
+      `SELECT DISTINCT split_part(storage_key, '/', 1) as folder
            FROM file_assets WHERE tenant_id = @tenantId
            ORDER BY folder`,
       { tenantId: req.user!.tenantId }

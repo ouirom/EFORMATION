@@ -37,6 +37,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { CoverImage } from '@/components/CoverImage'
 
 export default function DashboardPage() {
   const { t } = useTranslation('dashboard')
@@ -244,7 +245,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Welcome Section & Gamification Pills */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 animate-fade-in-up">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
             {t('greeting', { name: user?.displayName?.split(' ')[0] || t('defaultUser') })}
@@ -254,15 +255,15 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-orange-500/10 border border-orange-500/20">
-            <Flame className="h-5 w-5 text-orange-500" />
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/40 hover:bg-orange-500/15 transition-all duration-300 group cursor-default shadow-sm">
+            <Flame className="h-5 w-5 text-orange-500 animate-flame group-hover:scale-110 transition-transform" />
             <span className="font-bold text-orange-600 dark:text-orange-400 text-sm">
               {t('streakDays', { count: dashboardStats.streak })}
             </span>
           </div>
           {xpEnabled && (
-          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-primary/10 border border-primary/20">
-            <Target className="h-5 w-5 text-primary" />
+          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-primary/10 border border-primary/20 hover:border-primary/40 hover:bg-primary/15 transition-all duration-300 group cursor-default shadow-sm">
+            <Target className="h-5 w-5 text-primary group-hover:rotate-12 group-hover:scale-110 transition-transform duration-300" />
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-primary text-sm">{t('level', { level: userLevel })}</span>
               <span className="text-xs text-muted-foreground font-medium">({currentXp} XP)</span>
@@ -272,18 +273,18 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Stats Cards (4 colonnes harmonisées & corrigées) */}
+      {/* Stats Cards (4 colonnes harmonisées avec animations et élévation au survol) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Formations */}
-        <Card className="hover:shadow-sm transition-all border-border/80">
+        <Card className="hover-card-lift group border-border/80 hover:border-blue-500/40 animate-fade-in-up stagger-1 cursor-default">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.courses')}</CardTitle>
-            <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
               <BookOpen className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{dashboardStats.coursesEnrolled}</div>
+            <div className="text-2xl font-bold text-foreground tracking-tight">{dashboardStats.coursesEnrolled}</div>
             <p className="text-xs text-muted-foreground mt-1">
               {t('stats.coursesCompleted', { count: dashboardStats.coursesCompleted })}
             </p>
@@ -291,31 +292,31 @@ export default function DashboardPage() {
         </Card>
 
         {/* Leçons */}
-        <Card className="hover:shadow-sm transition-all border-border/80">
+        <Card className="hover-card-lift group border-border/80 hover:border-emerald-500/40 animate-fade-in-up stagger-2 cursor-default">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.lessons')}</CardTitle>
-            <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
               <CheckCircle className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{dashboardStats.lessonsCompleted}</div>
+            <div className="text-2xl font-bold text-foreground tracking-tight">{dashboardStats.lessonsCompleted}</div>
             <p className="text-xs text-muted-foreground mt-1">
               {t('stats.lessonsStarted', { count: dashboardStats.lessonsStarted })}
             </p>
           </CardContent>
         </Card>
 
-        {/* Quiz & Tests (Carte corrigée avec conteneur Card) */}
-        <Card className="hover:shadow-sm transition-all border-border/80">
+        {/* Quiz & Tests */}
+        <Card className="hover-card-lift group border-border/80 hover:border-purple-500/40 animate-fade-in-up stagger-3 cursor-default">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.quizzes')}</CardTitle>
-            <div className="h-8 w-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400">
+            <div className="h-8 w-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
               <Zap className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
+            <div className="text-2xl font-bold text-foreground tracking-tight">
               {dashboardStats.quizzesPassed} <span className="text-sm font-normal text-muted-foreground">/ {dashboardStats.quizzesTaken}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -327,15 +328,15 @@ export default function DashboardPage() {
         </Card>
 
         {/* Temps d'apprentissage */}
-        <Card className="hover:shadow-sm transition-all border-border/80">
+        <Card className="hover-card-lift group border-border/80 hover:border-amber-500/40 animate-fade-in-up stagger-4 cursor-default">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t('stats.learningTime')}</CardTitle>
-            <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
+            <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
               <Clock className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
+            <div className="text-2xl font-bold text-foreground tracking-tight">
               {dashboardStats.totalHours > 0
                 ? `${dashboardStats.totalHours}h ${dashboardStats.totalMinutes % 60}min`
                 : `${dashboardStats.totalMinutes}min`}
@@ -810,23 +811,29 @@ function ResumeLessonCard({ lesson }: { lesson: any }) {
   const progress = lesson.progress_percent || 0
 
   return (
-    <Card className="border-primary/30 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent">
+    <Card className="border-primary/40 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:shadow-md transition-all duration-300 hover:border-primary/60 group animate-fade-in-up stagger-1">
       <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-        <div className="h-11 w-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-          <History className="h-5 w-5" />
+        <div className="relative shrink-0">
+          <span className="absolute inset-0 rounded-xl bg-primary/30 animate-radar pointer-events-none" />
+          <div className="h-11 w-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-300">
+            <History className="h-5 w-5" />
+          </div>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">{t('resume.title')}</p>
-          <p className="font-semibold truncate">{lesson.title}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+            {t('resume.title')}
+          </p>
+          <p className="font-semibold truncate text-foreground group-hover:text-primary transition-colors">{lesson.title}</p>
           <p className="text-xs text-muted-foreground truncate">
             {lesson.course_title}{lesson.module_title && ` · ${lesson.module_title}`}
             {lesson.last_accessed_at && ` · ${t('resume.lastAccessed', { date: new Date(lesson.last_accessed_at).toLocaleDateString(dateLocale()) })}`}
           </p>
-          {progress > 0 && <Progress value={progress} className="h-1.5 mt-2 max-w-xs" />}
+          {progress > 0 && <Progress value={progress} className="h-1.5 mt-2 max-w-xs transition-all duration-500" />}
         </div>
         <Link to={`/courses/${lesson.course_public_id}/lessons/${lesson.public_id}`} className="shrink-0">
-          <Button size="sm">
-            <Play className="h-4 w-4 mr-1" /> {t('resume.cta')}
+          <Button size="sm" className="group-hover:shadow-md group-hover:scale-105 transition-all duration-200">
+            <Play className="h-4 w-4 mr-1 group-hover:translate-x-0.5 transition-transform" /> {t('resume.cta')}
           </Button>
         </Link>
       </CardContent>
@@ -888,7 +895,7 @@ function MandatoryCourseItem({ course }: { course: any }) {
   const progress = course.progress || 0
 
   return (
-    <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-card hover:shadow-md transition-all flex flex-col justify-between">
+    <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-card hover-card-lift group flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[10px] px-2 py-0.5">
@@ -898,7 +905,7 @@ function MandatoryCourseItem({ course }: { course: any }) {
             {categoryLabel(course.category)}
           </span>
         </div>
-        <h4 className="font-semibold text-sm line-clamp-1 text-foreground" title={course.title}>
+        <h4 className="font-semibold text-sm line-clamp-1 text-foreground group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" title={course.title}>
           {course.title}
         </h4>
         <DueDateLabel dueDate={course.dueDate} className="mt-0.5" />
@@ -909,11 +916,11 @@ function MandatoryCourseItem({ course }: { course: any }) {
           <span className="text-muted-foreground">{t('course.progress')}</span>
           <span className="font-semibold text-amber-600 dark:text-amber-400">{progress}%</span>
         </div>
-        <Progress value={progress} className="h-1.5 mb-2.5" />
+        <Progress value={progress} className="h-1.5 mb-2.5 transition-all duration-500" />
 
         <Link to={`/courses/${course.publicId || course.id}`}>
-          <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs h-8">
-            <Play className="h-3.5 w-3.5 mr-1" />
+          <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs h-8 group-hover:shadow-md transition-all duration-200">
+            <Play className="h-3.5 w-3.5 mr-1 group-hover:translate-x-0.5 transition-transform" />
             {progress > 0 ? t('mandatorySection.continue') : t('mandatorySection.start')}
           </Button>
         </Link>
@@ -929,15 +936,16 @@ function CourseCard({ course }: { course: any }) {
   const isCompleted = course.isCompleted === true
 
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-sm ${isCompleted ? 'border-green-200 bg-green-50/20 dark:bg-green-950/10 dark:border-green-800' : ''}`}>
+    <Card className={`overflow-hidden transition-all duration-300 hover-card-lift group hover:border-primary/40 ${isCompleted ? 'border-green-200 bg-green-50/20 dark:bg-green-950/10 dark:border-green-800' : ''}`}>
       <div className="flex flex-col md:flex-row">
         {/* Vignette thématique dynamique */}
         <div className={`w-full md:w-44 h-28 md:h-auto bg-gradient-to-br ${categoryGradient(course.category)} flex flex-col items-center justify-center p-3 text-white relative shrink-0 overflow-hidden`}>
-          {course.thumbnail_url || course.image_url ? (
-            <img src={course.thumbnail_url || course.image_url} alt={course.title} className="absolute inset-0 w-full h-full object-cover" />
-          ) : (
-            <BookOpen className="h-8 w-8 text-white/90" />
-          )}
+          <CoverImage
+            fileId={course.coverFileId ?? course.cover_file_id}
+            alt={course.title}
+            className="h-full w-full"
+            fallback={<BookOpen className="h-8 w-8 text-white/90 group-hover:scale-110 transition-transform duration-300" />}
+          />
         </div>
 
         <div className="flex-1 p-4">
@@ -952,7 +960,7 @@ function CourseCard({ course }: { course: any }) {
                   <Badge className="bg-green-500 hover:bg-green-600 text-white text-xs">{t('course.completed')}</Badge>
                 )}
               </div>
-              <h3 className="font-semibold text-base text-foreground leading-snug">{course.title}</h3>
+              <h3 className="font-semibold text-base text-foreground leading-snug group-hover:text-primary transition-colors">{course.title}</h3>
               {!isCompleted && <DueDateLabel dueDate={course.dueDate} className="mt-1" />}
             </div>
           </div>
@@ -1003,12 +1011,12 @@ function UpcomingSession({
   instructor: string
 }) {
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors border border-border/40">
-      <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-muted/40 hover:bg-muted/70 transition-all duration-200 border border-border/40 hover:border-primary/30 hover:translate-x-1 group cursor-default">
+      <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-200">
         <Calendar className="h-4 w-4 text-primary" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-xs truncate text-foreground">{title}</p>
+        <p className="font-medium text-xs truncate text-foreground group-hover:text-primary transition-colors">{title}</p>
         <p className="text-[11px] text-muted-foreground truncate">{date} · {instructor}</p>
       </div>
     </div>
@@ -1030,24 +1038,26 @@ function LeaderboardItem({
 }) {
   const { t } = useTranslation('dashboard')
   const rankColors: Record<number, string> = {
-    1: 'text-amber-500 font-extrabold',
+    1: 'text-amber-500 font-extrabold flex items-center justify-center',
     2: 'text-slate-400 font-bold',
     3: 'text-amber-700 font-bold',
   }
 
   return (
-    <div className={`flex items-center gap-2.5 p-2 rounded-lg transition-colors ${isYou ? 'bg-primary/10 border border-primary/20' : 'hover:bg-muted/40'}`}>
-      <span className={`w-5 text-center text-sm ${rankColors[rank] || 'text-muted-foreground'}`}>#{rank}</span>
-      <Avatar className="h-7 w-7 shrink-0">
+    <div className={`flex items-center gap-2.5 p-2 rounded-lg transition-all duration-200 group hover:translate-x-1 ${isYou ? 'bg-primary/10 border border-primary/20 shadow-xs' : 'hover:bg-muted/40'}`}>
+      <span className={`w-6 text-center text-sm shrink-0 ${rankColors[rank] || 'text-muted-foreground'}`}>
+        {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`}
+      </span>
+      <Avatar className="h-7 w-7 shrink-0 ring-1 ring-border group-hover:ring-primary/50 transition-all">
         <AvatarImage src={avatar} />
         <AvatarFallback className="text-[10px]">{getInitials(name)}</AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium truncate">
-          {name} {isYou && <span className="text-primary font-semibold">{t('leaderboard.you')}</span>}
+        <p className="text-xs font-medium truncate group-hover:text-primary transition-colors">
+          {name} {isYou && <span className="text-primary font-semibold">({t('leaderboard.you')})</span>}
         </p>
       </div>
-      <span className="text-xs font-semibold text-primary shrink-0">{xp} XP</span>
+      <span className="text-xs font-bold text-primary shrink-0 group-hover:scale-105 transition-transform">{xp} XP</span>
     </div>
   )
 }
@@ -1058,7 +1068,7 @@ function QuizAttemptCard({ attempt }: { attempt: any }) {
   const passPercentage = attempt.passing_score || 60
 
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-xs ${isPassed ? 'border-green-200 bg-green-50/20 dark:bg-green-950/10 dark:border-green-800' : 'border-orange-200 bg-orange-50/20 dark:bg-orange-950/10 dark:border-orange-800'}`}>
+    <Card className={`overflow-hidden transition-all duration-300 hover-card-lift ${isPassed ? 'border-green-200 bg-green-50/20 dark:bg-green-950/10 dark:border-green-800' : 'border-orange-200 bg-orange-50/20 dark:bg-orange-950/10 dark:border-orange-800'}`}>
       <div className="flex flex-col md:flex-row items-start md:items-center gap-3 p-3.5">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">

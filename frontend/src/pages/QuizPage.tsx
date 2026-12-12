@@ -7,7 +7,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { PageLoading } from '@/components/ui/loading'
 import { useToast } from '@/components/ui/use-toast'
@@ -15,15 +14,27 @@ import { AlertTriangle, ArrowLeft } from 'lucide-react'
 import {
   Trophy,
   CheckCircle,
+  CheckCircle2,
   XCircle,
   Star,
   Sparkles,
   RotateCcw,
   Clock,
   ArrowRight,
-  Check
+  Check,
+  Flag,
+  Bot,
+  Loader2,
+  HelpCircle,
+  Target,
+  Award,
+  Play,
+  CheckSquare,
+  X,
+  ShieldCheck,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { CoverImage } from '@/components/CoverImage'
 
 // Composant Confettis pour la célébration
 const Confetti = ({ count = 50 }: { count?: number }) => {
@@ -66,6 +77,7 @@ interface Question {
   type: 'mcq' | 'true_false' | 'short_text' | 'essay' // API returns lowercase types
   choices: { id: number; label: string; position: number }[] // API returns 'choices' not 'options'
   points: number
+  imageFileId?: number | null
 }
 
 interface Quiz {
@@ -144,6 +156,36 @@ export default function QuizPage() {
   const [attemptId, setAttemptId] = useState<number | null>(null)
   const [quizStartAt, setQuizStartAt] = useState<number | null>(null)
   const [deadlineAt, setDeadlineAt] = useState<number | null>(null)
+  const [flaggedQuestions, setFlaggedQuestions] = useState<number[]>([])
+  const [aiExplanations, setAiExplanations] = useState<Record<number, { text: string; loading: boolean }>>({})
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'errors' | 'correct'>('all')
+  const [showIncompleteDialog, setShowIncompleteDialog] = useState(false)
+
+  const handleExplainError = async (question: Question, wrongAnswer: any, correctAnswer: string) => {
+    setAiExplanations(prev => ({
+      ...prev,
+      [question.id]: { text: '', loading: true }
+    }))
+    try {
+      const prompt = `Dans un quiz d'évaluation "${quiz?.title}", à la question :
+"${question.prompt}"
+L'apprenant a répondu : "${wrongAnswer || 'Aucune réponse'}"
+La bonne réponse attendue est : "${correctAnswer}".
+Explique avec clarté, bienveillance et concision (3 à 4 phrases maximum) pourquoi cette réponse est la bonne et donne un conseil pratique ou mémo-technique.`
+
+      const res = await api.ai.askTutor(prompt)
+      setAiExplanations(prev => ({
+        ...prev,
+        [question.id]: { text: res?.answer || res?.text || 'Explication générée avec succès.', loading: false }
+      }))
+    } catch (err) {
+      setAiExplanations(prev => ({
+        ...prev,
+        [question.id]: { text: 'Impossible de joindre le Tuteur IA actuellement.', loading: false }
+      }))
+    }
+  }
+
 
   // Reset state when quizId changes, restoring any in-progress attempt saved locally
   // (survives a page reload or a session-timeout logout/login) instead of just discarding it.
@@ -347,6 +389,53 @@ export default function QuizPage() {
     submitMutation.mutate({ answers, timeSpent })
   }
 
+  const handlePreSubmit = () => {
+    const unanswered = (quiz?.questions?.length || 0) - answers.length
+    if (unanswered > 0) {
+      setShowIncompleteDialog(true)
+    } else {
+      handleSubmit()
+    }
+  }
+
+  // Raccourcis clavier (1..9 ou A..D pour répondre, flèches gauche/droite pour naviguer)
+  React.useEffect(() => {
+    if (!quizStarted || quizSubmitted || !quiz?.questions) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') return
+
+      const currentQ = quiz.questions[currentQuestion]
+      if (!currentQ) return
+
+      // Touches 1..9 ou A..F pour choix multiple
+      if (currentQ.choices && currentQ.choices.length > 0) {
+        const key = e.key.toLowerCase()
+        let choiceIndex = -1
+        if (key >= '1' && key <= '9') {
+          choiceIndex = parseInt(key, 10) - 1
+        } else if (key >= 'a' && key <= 'f') {
+          choiceIndex = key.charCodeAt(0) - 97
+        }
+        if (choiceIndex >= 0 && choiceIndex < currentQ.choices.length) {
+          handleAnswer(currentQ.id, String(currentQ.choices[choiceIndex].id))
+          return
+        }
+      }
+
+      // Navigation avec flèches
+      if (e.key === 'ArrowRight' && currentQuestion < quiz.questions.length - 1) {
+        setCurrentQuestion(prev => Math.min(quiz.questions.length - 1, prev + 1))
+      } else if (e.key === 'ArrowLeft' && currentQuestion > 0) {
+        setCurrentQuestion(prev => Math.max(0, prev - 1))
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [quizStarted, quizSubmitted, currentQuestion, quiz?.questions])
+
   const handleRetry = () => {
     clearProgress(quizId)
     setQuizStarted(false)
@@ -382,77 +471,143 @@ export default function QuizPage() {
   }
 
   if (isLoading || !quiz || !quiz.questions) {
-    return <PageLoading />
+    return (
+      <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex items-center justify-center">
+        <PageLoading />
+      </div>
+    )
   }
 
   const currentQ = quiz.questions[currentQuestion]
   const currentAnswer = answers.find((a) => a.questionId === currentQ?.id)?.answer
   const progress = ((currentQuestion + 1) / quiz.questions.length) * 100
 
-  // Quiz not started - show intro
+  // Quiz not started - show intro in isolated Focus Message Box
   if (!quizStarted) {
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <Button variant="ghost" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {t('quizPage.back')}
-        </Button>
+      <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex flex-col overflow-y-auto selection:bg-primary/20">
+        {/* Minimalist Top Bar (Typeform / Focus style) */}
+        <header className="sticky top-0 z-20 w-full border-b border-border/60 bg-background/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(-1)}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            <span className="text-xs sm:text-sm font-medium">{t('quizPage.back')}</span>
+          </Button>
 
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">{quiz.title}</CardTitle>
-            <CardDescription>{quiz.description}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 text-center">
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-2xl font-bold">{quiz.questions.length}</p>
-                <p className="text-sm text-muted-foreground">{t('quizPage.stats.questions')}</p>
-              </div>
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-2xl font-bold">
-                  {quiz.time_limit_minutes ? `${quiz.time_limit_minutes} min` : '-'}
-                </p>
-                <p className="text-sm text-muted-foreground">{t('quizPage.stats.duration')}</p>
-              </div>
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-2xl font-bold">{quiz.passing_score}%</p>
-                <p className="text-sm text-muted-foreground">{t('quizPage.stats.minScore')}</p>
-              </div>
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-2xl font-bold">
-                  {quiz.questions.reduce((sum, q) => sum + q.points, 0)}
-                </p>
-                <p className="text-sm text-muted-foreground">{t('quizPage.stats.totalPoints')}</p>
-              </div>
-            </div>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-sm sm:text-base text-foreground truncate max-w-xs sm:max-w-md">
+              {quiz.title}
+            </span>
+          </div>
 
-            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
-              <div className="text-sm">
-                <p className="font-medium text-yellow-800 dark:text-yellow-200">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="hidden sm:inline-flex items-center gap-1.5 text-xs border-primary/30 text-primary bg-primary/5 px-2.5 py-1">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Mode Focus</span>
+            </Badge>
+          </div>
+        </header>
+
+        {/* Central Arena containing the isolated Message Box */}
+        <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 w-full max-w-3xl mx-auto">
+          <Card className="w-full border border-border/80 shadow-2xl rounded-2xl bg-card/95 backdrop-blur-md overflow-hidden relative animate-fade-in-up">
+            <div className="h-2 bg-gradient-to-r from-primary via-indigo-500 to-primary animate-gradient-flow" />
+            <CardHeader className="text-center pt-8 pb-4">
+              <div className="h-16 w-16 mx-auto rounded-2xl bg-gradient-to-tr from-primary to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-primary/20 mb-3 animate-float">
+                <HelpCircle className="h-8 w-8" />
+              </div>
+              <CardTitle className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{quiz.title}</CardTitle>
+              {quiz.description && (
+                <CardDescription className="text-sm mt-1 max-w-lg mx-auto">{quiz.description}</CardDescription>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-6 px-6 sm:px-8">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3.5 bg-blue-500/10 border border-blue-500/20 rounded-xl text-center hover-card-lift">
+                  <div className="flex items-center justify-center mb-1 text-blue-600 dark:text-blue-400">
+                    <HelpCircle className="h-4 w-4 mr-1" />
+                    <span className="text-xl font-bold">{quiz.questions.length}</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('quizPage.stats.questions')}</p>
+                </div>
+
+                <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-center hover-card-lift">
+                  <div className="flex items-center justify-center mb-1 text-amber-600 dark:text-amber-400">
+                    <Clock className="h-4 w-4 mr-1" />
+                    <span className="text-xl font-bold">
+                      {quiz.time_limit_minutes ? `${quiz.time_limit_minutes}m` : 'Illimité'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('quizPage.stats.duration')}</p>
+                </div>
+
+                <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center hover-card-lift">
+                  <div className="flex items-center justify-center mb-1 text-emerald-600 dark:text-emerald-400">
+                    <Target className="h-4 w-4 mr-1" />
+                    <span className="text-xl font-bold">{quiz.passing_score}%</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('quizPage.stats.minScore')}</p>
+                </div>
+
+                <div className="p-3.5 bg-purple-500/10 border border-purple-500/20 rounded-xl text-center hover-card-lift">
+                  <div className="flex items-center justify-center mb-1 text-purple-600 dark:text-purple-400">
+                    <Award className="h-4 w-4 mr-1" />
+                    <span className="text-xl font-bold">
+                      {quiz.questions.reduce((sum, q) => sum + q.points, 0)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('quizPage.stats.totalPoints')}</p>
+                </div>
+              </div>
+
+              <div className="bg-muted/50 border border-border/80 p-4 sm:p-5 rounded-xl space-y-3">
+                <p className="font-semibold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-primary" />
                   {t('quizPage.instructions.title')}
                 </p>
-                <ul className="mt-2 space-y-1 text-yellow-700 dark:text-yellow-300">
-                  <li>• {t('quizPage.instructions.oneSession')}</li>
-                  <li>• {t('quizPage.instructions.timerStarts')}</li>
-                  <li>• {t('quizPage.instructions.canNavigate')}</li>
-                  <li>• {t('quizPage.instructions.autoSaved')}</li>
-                  {quiz.time_limit_minutes && (
-                    <li>• {t('quizPage.instructions.timeLimit', { minutes: quiz.time_limit_minutes })}</li>
-                  )}
-                </ul>
+                <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-muted-foreground">
+                  <div className="flex items-start gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                    <span>{t('quizPage.instructions.oneSession')}</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                    <span>{t('quizPage.instructions.canNavigate')}</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                    <span>{t('quizPage.instructions.autoSaved')}</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                    <span>{quiz.time_limit_minutes ? t('quizPage.instructions.timeLimit', { minutes: quiz.time_limit_minutes }) : t('quizPage.instructions.timerStarts')}</span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </CardContent>
-          <CardFooter>
-            <Button className="w-full" size="lg" onClick={handleStartQuiz}>
-              {t('quizPage.startQuiz')}
-            </Button>
-          </CardFooter>
-        </Card>
+            </CardContent>
+            <CardFooter className="pt-2 pb-6 px-6 sm:px-8">
+              <Button
+                className="w-full h-12 text-base font-semibold group bg-primary hover:bg-primary/90 shadow-md hover:shadow-primary/25 transition-all duration-300"
+                size="lg"
+                onClick={handleStartQuiz}
+                disabled={beginMutation.isPending}
+              >
+                {beginMutation.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                ) : (
+                  <Play className="h-5 w-5 mr-2 group-hover:translate-x-1 transition-transform" />
+                )}
+                {t('quizPage.startQuiz')}
+              </Button>
+            </CardFooter>
+          </Card>
+        </main>
 
-        {/* Boîte de dialogue de confirmation agréable */}
+        {/* Boîte de dialogue de confirmation */}
         <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
           <DialogContent>
             <DialogHeader>
@@ -474,6 +629,8 @@ export default function QuizPage() {
                 if (pendingTx) {
                   pendingTx.retry();
                   setPendingTx(null);
+                } else {
+                  navigate(-1);
                 }
               }}>
                 {t('quizPage.leaveDialog.leave')}
@@ -487,358 +644,655 @@ export default function QuizPage() {
 
   // Quiz submitted - show results
   if (quizSubmitted && result) {
+    const wrongQuestions = quiz.questions.filter((q) => {
+      const feedback = result.feedback?.find((f: any) => f.questionId === q.id)
+      return feedback && !feedback.correct
+    })
+    const correctQuestions = quiz.questions.filter((q) => {
+      const feedback = result.feedback?.find((f: any) => f.questionId === q.id)
+      return feedback && feedback.correct
+    })
+
+    const displayedQuestions = reviewFilter === 'errors'
+      ? wrongQuestions
+      : reviewFilter === 'correct'
+      ? correctQuestions
+      : quiz.questions
+
     return (
-      <div className="max-w-2xl mx-auto space-y-6 relative">
-        {/* Confettis pour la réussite */}
-        {result.passed && <Confetti count={80} />}
-        
-        <Card className={`relative overflow-hidden ${result.passed ? 'border-green-300 dark:border-green-700' : ''}`}>
-          {/* Étoiles de célébration */}
+      <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex flex-col overflow-y-auto selection:bg-primary/20">
+        {/* Minimalist Top Bar */}
+        <header className="sticky top-0 z-20 w-full border-b border-border/60 bg-background/80 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(-1)}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            <span className="text-xs sm:text-sm font-medium">{t('quizPage.results.backToCourse')}</span>
+          </Button>
+
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-sm sm:text-base text-foreground truncate max-w-xs sm:max-w-md">
+              {quiz.title}
+            </span>
+            <Badge className={result.passed ? "bg-emerald-600 text-white text-[11px]" : "bg-red-600 text-white text-[11px]"}>
+              {result.passed ? "Validé" : "Non validé"}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="font-bold text-xs px-2.5 py-1">
+              Score : {result.score}%
+            </Badge>
+          </div>
+        </header>
+
+        {/* Central Arena containing the Results Message Box */}
+        <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 w-full max-w-3xl mx-auto my-auto relative animate-fade-in-up">
+          {/* Confettis pour la réussite */}
+          {result.passed && <Confetti count={70} />}
           
-          <CardHeader className="text-center relative z-10">
-            <div className={`h-24 w-24 mx-auto rounded-full flex items-center justify-center mb-4 animate-bounce-in ${
-              result.passed 
-                ? 'bg-gradient-to-br from-yellow-300 to-yellow-500 text-white animate-glow shadow-lg' 
-                : 'bg-red-100 text-red-600'
-            }`}>
-              {result.passed ? (
-                <Trophy className="h-12 w-12 animate-float" />
-              ) : (
-                <XCircle className="h-12 w-12" />
-              )}
-            </div>
-            <CardTitle className={`text-3xl font-bold animate-bounce-in ${result.passed ? 'text-green-600 dark:text-green-400' : ''}`} style={{ animationDelay: '0.2s' }}>
-              {result.passed ? t('quizPage.results.passedTitle') : t('quizPage.results.failedTitle')}
-            </CardTitle>
-            <CardDescription className="text-lg animate-bounce-in" style={{ animationDelay: '0.3s' }}>
-              {result.passed
-                ? t('quizPage.results.passedSubtitle')
-                : t('quizPage.results.failedSubtitle', { score: quiz.passing_score })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6 relative z-10">
-            <div className="text-center">
-              <div className={`inline-block p-6 rounded-2xl ${result.passed ? 'bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/40 dark:to-emerald-900/40' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                <p className={`text-6xl font-bold mb-2 animate-score-count ${result.passed ? 'text-green-600 dark:text-green-400' : 'text-gray-700 dark:text-gray-300'}`}>
-                  {result.score}%
-                </p>
-                <p className="text-muted-foreground flex items-center justify-center gap-2">
-                  <CheckCircle className={`h-5 w-5 ${result.passed ? 'text-green-500' : 'text-gray-400'}`} />
-                  {t('quizPage.results.correctAnswers', { correct: result.correctAnswers, total: result.totalQuestions })}
-                </p>
+          <Card className={`w-full relative overflow-hidden shadow-2xl rounded-2xl border-2 ${
+            result.passed 
+              ? 'border-emerald-400 bg-gradient-to-b from-emerald-50/30 via-card to-card dark:from-emerald-950/20' 
+              : 'border-red-300 bg-gradient-to-b from-red-50/30 via-card to-card dark:from-red-950/20'
+          }`}>
+            <div className={`h-2 ${result.passed ? 'bg-gradient-to-r from-emerald-500 via-green-400 to-teal-500' : 'bg-gradient-to-r from-red-500 via-rose-400 to-amber-500'} animate-gradient-flow`} />
+            <CardHeader className="text-center relative z-10 pt-8">
+              <div className={`h-24 w-24 mx-auto rounded-3xl flex items-center justify-center mb-4 animate-bounce-in shadow-xl ${
+                result.passed 
+                  ? 'bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500 text-white animate-glow' 
+                  : 'bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400'
+              }`}>
+                {result.passed ? (
+                  <Trophy className="h-12 w-12 animate-float text-amber-950" />
+                ) : (
+                  <XCircle className="h-12 w-12" />
+                )}
               </div>
-              
-              {result.passed && (
-                <div className="mt-4 flex justify-center gap-2 animate-bounce-in" style={{ animationDelay: '0.5s' }}>
-                  {[...Array(5)].map((_, i) => (
-                    <Star 
-                      key={i} 
-                      className={`h-8 w-8 ${i < Math.ceil(result.score / 20) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
-                      style={{ animationDelay: `${0.6 + i * 0.1}s` }}
-                    />
-                  ))}
-                </div>
-              )}
-              
-              {result.passed && (
-                <div className="mt-4 p-3 bg-green-50 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800 animate-bounce-in" style={{ animationDelay: '0.8s' }}>
-                  <p className="text-green-700 dark:text-green-300 flex items-center justify-center gap-2">
-                    <Sparkles className="h-5 w-5" />
-                    {t('quizPage.results.goalReached')}
-                    <Sparkles className="h-5 w-5" />
+              <CardTitle className={`text-3xl font-extrabold tracking-tight animate-bounce-in ${result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`} style={{ animationDelay: '0.1s' }}>
+                {result.passed ? t('quizPage.results.passedTitle') : t('quizPage.results.failedTitle')}
+              </CardTitle>
+              <CardDescription className="text-base mt-1 max-w-md mx-auto animate-bounce-in" style={{ animationDelay: '0.2s' }}>
+                {result.passed
+                  ? t('quizPage.results.passedSubtitle')
+                  : t('quizPage.results.failedSubtitle', { score: quiz.passing_score })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6 relative z-10">
+              {/* Score Showcase */}
+              <div className="text-center">
+                <div className={`inline-block p-6 rounded-3xl border shadow-sm ${
+                  result.passed 
+                    ? 'bg-gradient-to-br from-emerald-50 to-green-100/60 dark:from-emerald-950/40 dark:to-green-900/40 border-emerald-300 dark:border-emerald-800' 
+                    : 'bg-muted/40 border-border/80'
+                }`}>
+                  <p className={`text-6xl font-black mb-1 tracking-tight animate-score-count ${result.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'}`}>
+                    {result.score}%
                   </p>
+                  <div className="flex items-center justify-center gap-3 text-xs font-medium text-muted-foreground mt-2">
+                    <span className="flex items-center gap-1">
+                      <CheckCircle className={`h-4 w-4 ${result.passed ? 'text-emerald-500' : 'text-muted-foreground'}`} />
+                      {result.correctAnswers} / {result.totalQuestions} correctes
+                    </span>
+                    <span>•</span>
+                    <span>Min. requis : {quiz.passing_score}%</span>
+                  </div>
                 </div>
-              )}
-              
-              {/* Badges et Trophées obtenus */}
-              {result.awardedBadges && result.awardedBadges.length > 0 && (
-                <div className="mt-6 animate-bounce-in" style={{ animationDelay: '1s' }}>
-                  <h4 className="font-medium text-center mb-4 flex items-center justify-center gap-2">
-                    <Trophy className="h-5 w-5 text-yellow-500" />
-                    {t('quizPage.results.rewardsTitle')}
-                  </h4>
-                  <div className="flex flex-wrap justify-center gap-4">
-                    {result.awardedBadges.map((badge: any, index: number) => (
-                      <div
-                        key={badge.code}
-                        className={`p-4 rounded-xl text-center animate-bounce-in ${
-                          badge.type === 'trophy'
-                            ? 'bg-gradient-to-br from-yellow-100 to-amber-200 dark:from-yellow-900/40 dark:to-amber-900/40 border-2 border-yellow-400 animate-glow'
-                            : 'bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/40 dark:to-indigo-900/40 border border-blue-300'
-                        }`}
-                        style={{ animationDelay: `${1.2 + index * 0.2}s` }}
-                      >
-                        <div className={`text-4xl mb-2 ${badge.type === 'trophy' ? 'animate-float' : ''}`}>
-                          {badge.type === 'trophy' ? '🏆' : badge.code === 'PERFECT_SCORE' ? '⭐' : '🎖️'}
-                        </div>
-                        <p className={`font-bold ${badge.type === 'trophy' ? 'text-yellow-700 dark:text-yellow-300' : 'text-blue-700 dark:text-blue-300'}`}>
-                          {badge.name}
-                        </p>
-                        {badge.type === 'trophy' && (
-                          <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">
-                            {t('quizPage.results.excellence')}
-                          </p>
-                        )}
-                      </div>
+                
+                {result.passed && (
+                  <div className="mt-4 flex justify-center gap-1.5 animate-bounce-in" style={{ animationDelay: '0.4s' }}>
+                    {[...Array(5)].map((_, i) => (
+                      <Star 
+                        key={i} 
+                        className={`h-7 w-7 transition-all ${i < Math.ceil(result.score / 20) ? 'text-yellow-400 fill-yellow-400 filter drop-shadow(0 2px 4px rgba(250, 204, 21, 0.4))' : 'text-muted-foreground/30'}`}
+                        style={{ animationDelay: `${0.5 + i * 0.1}s` }}
+                      />
                     ))}
                   </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-medium flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-primary" />
-                {t('quizPage.results.answerDetailsTitle')}
-              </h4>
-              {quiz.questions.map((q, i) => {
-                const feedback = result.feedback?.find((f: any) => f.questionId === q.id)
-                return (
-                  <div
-                    key={q.id}
-                    className={`p-4 rounded-lg border transition-all duration-300 hover:shadow-md ${
-                      feedback?.correct
-                        ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20'
-                        : 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20'
-                    }`}
-                    style={{ animationDelay: `${1 + i * 0.1}s` }}
-                  >
-                    <div className="flex items-start gap-3">
-                      {feedback?.correct ? (
-                        <CheckCircle className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <XCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                      )}
-                      <div>
-                        <p className="font-medium">{t('quizPage.results.questionLabel', { number: i + 1 })}</p>
-                        <p className="text-sm text-muted-foreground">{q.prompt}</p>
-                        {!feedback?.correct && feedback?.correctAnswer && (
-                          <p className="text-sm mt-2">
-                            <span className="text-muted-foreground">{t('quizPage.results.correctAnswerLabel')}</span>
-                            <span className="font-medium">{feedback.correctAnswer}</span>
+                )}
+                
+                {/* Badges et Trophées obtenus */}
+                {result.awardedBadges && result.awardedBadges.length > 0 && (
+                  <div className="mt-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 animate-bounce-in" style={{ animationDelay: '0.6s' }}>
+                    <h4 className="font-semibold text-sm text-center mb-3 flex items-center justify-center gap-1.5 text-amber-700 dark:text-amber-400">
+                      <Trophy className="h-4 w-4" />
+                      {t('quizPage.results.rewardsTitle')}
+                    </h4>
+                    <div className="flex flex-wrap justify-center gap-3">
+                      {result.awardedBadges.map((badge: any, index: number) => (
+                        <div
+                          key={badge.code}
+                          className={`p-3.5 rounded-xl text-center shadow-xs animate-bounce-in ${
+                            badge.type === 'trophy'
+                              ? 'bg-gradient-to-br from-yellow-100 to-amber-200 dark:from-yellow-900/40 dark:to-amber-900/40 border-2 border-yellow-400 animate-glow'
+                              : 'bg-primary/10 border border-primary/30'
+                          }`}
+                          style={{ animationDelay: `${0.7 + index * 0.15}s` }}
+                        >
+                          <div className={`text-3xl mb-1 ${badge.type === 'trophy' ? 'animate-float' : ''}`}>
+                            {badge.type === 'trophy' ? '🏆' : badge.code === 'PERFECT_SCORE' ? '⭐' : '🎖️'}
+                          </div>
+                          <p className={`font-bold text-xs ${badge.type === 'trophy' ? 'text-yellow-800 dark:text-yellow-300' : 'text-primary'}`}>
+                            {badge.name}
                           </p>
-                        )}
-                      </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          </CardContent>
-          <CardFooter className="flex gap-4 relative z-10">
-            <Button variant="outline" onClick={() => navigate(-1)} className="flex-1">
-              {t('quizPage.results.backToCourse')}
-            </Button>
-            {!result.passed && (
-              <Button onClick={handleRetry} className="flex-1">
-                <RotateCcw className="h-4 w-4 mr-2" />
-                {t('quizPage.results.retry')}
-              </Button>
-            )}
-            {result.passed && (
-              <Button onClick={() => navigate('/dashboard')} className="flex-1 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
-                <Trophy className="h-4 w-4 mr-2" />
-                {t('quizPage.results.continue')}
-              </Button>
-            )}
-          </CardFooter>
-        </Card>
-      </div>
-    )
-  }
-
-  // Quiz in progress
-    // Affichage du timer pendant le quiz
-    if (quizStarted && !quizSubmitted && quiz.time_limit_minutes) {
-      return (
-        <div className="max-w-2xl mx-auto space-y-6">
-          <div className="flex justify-between items-center mb-4">
-            <Button variant="ghost" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('quizPage.back')}
-            </Button>
-            <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-primary" />
-              <span className="font-bold text-lg">
-                {formatTime(timeRemaining ?? 0)}
-              </span>
-            </div>
-          </div>
-          {/* Quiz content rendering */}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('quizPage.questionCounter', { current: currentQuestion + 1, total: quiz.questions.length })}</CardTitle>
-              <Progress value={((currentQuestion + 1) / quiz.questions.length) * 100} />
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4">
-                <p className="font-medium text-lg">{quiz.questions[currentQuestion].prompt}</p>
+                )}
               </div>
-              {/* Choices rendering for MCQ/TrueFalse */}
-              {quiz.questions[currentQuestion].choices && quiz.questions[currentQuestion].choices.length > 0 && (
-                <div className="space-y-2">
-                  {quiz.questions[currentQuestion].choices.map((choice: any) => (
+
+              {/* Answer details with Filter Tabs */}
+              <div className="space-y-4 pt-4 border-t border-border/60">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    {t('quizPage.results.answerDetailsTitle')}
+                  </h4>
+                  <div className="flex items-center gap-1 p-1 bg-muted/60 rounded-xl">
                     <Button
-                      key={choice.id}
-                      variant={answers.find(a => a.questionId === quiz.questions[currentQuestion].id && String(a.answer) === String(choice.id)) ? "default" : "outline"}
-                      className="w-full text-left"
-                      onClick={() => handleAnswer(quiz.questions[currentQuestion].id, String(choice.id))}
+                      type="button"
+                      variant={reviewFilter === 'all' ? 'default' : 'ghost'}
+                      size="sm"
+                      className="h-7 text-xs rounded-lg"
+                      onClick={() => setReviewFilter('all')}
                     >
-                      {choice.label}
+                      Toutes ({quiz.questions.length})
                     </Button>
-                  ))}
+                    <Button
+                      type="button"
+                      variant={reviewFilter === 'errors' ? 'default' : 'ghost'}
+                      size="sm"
+                      className={`h-7 text-xs rounded-lg ${reviewFilter === 'errors' ? 'bg-red-600 text-white hover:bg-red-700' : 'text-red-600 dark:text-red-400'}`}
+                      onClick={() => setReviewFilter('errors')}
+                    >
+                      Erreurs ({wrongQuestions.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={reviewFilter === 'correct' ? 'default' : 'ghost'}
+                      size="sm"
+                      className={`h-7 text-xs rounded-lg ${reviewFilter === 'correct' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'text-emerald-600 dark:text-emerald-400'}`}
+                      onClick={() => setReviewFilter('correct')}
+                    >
+                      Correctes ({correctQuestions.length})
+                    </Button>
+                  </div>
                 </div>
-              )}
-              {/* Input for short_text/essay */}
-              {(quiz.questions[currentQuestion].type === 'short_text' || quiz.questions[currentQuestion].type === 'essay') && (
-                <textarea
-                  className="w-full border rounded p-2 mt-2"
-                  rows={quiz.questions[currentQuestion].type === 'essay' ? 6 : 2}
-                  value={answers.find(a => a.questionId === quiz.questions[currentQuestion].id)?.answer || ''}
-                  onChange={e => handleAnswer(quiz.questions[currentQuestion].id, e.target.value)}
-                  placeholder={quiz.questions[currentQuestion].type === 'essay' ? t('quizPage.essayPlaceholder') : t('quizPage.shortAnswerPlaceholder')}
-                />
-              )}
+
+                {displayedQuestions.length === 0 ? (
+                  <div className="p-8 text-center bg-muted/30 rounded-2xl border border-dashed border-border/80">
+                    <Sparkles className="h-8 w-8 text-amber-500 mx-auto mb-2" />
+                    <p className="font-medium text-sm text-foreground">
+                      {reviewFilter === 'errors' ? 'Félicitations, aucune erreur ! Vous avez un score parfait.' : 'Aucune question trouvée.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {displayedQuestions.map((q) => {
+                      const originalIndex = quiz.questions.findIndex(item => item.id === q.id)
+                      const feedback = result.feedback?.find((f: any) => f.questionId === q.id)
+                      const isCorrect = feedback?.correct
+                      return (
+                        <div
+                          key={q.id}
+                          className={`p-4 rounded-xl border transition-all duration-300 hover:shadow-sm ${
+                            isCorrect
+                              ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+                              : 'border-red-200 bg-red-50/50 dark:border-red-900/60 dark:bg-red-950/20'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${isCorrect ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 text-red-600 dark:text-red-400'}`}>
+                              {isCorrect ? <CheckCircle className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">
+                                  {t('quizPage.results.questionLabel', { number: originalIndex + 1 })}
+                                </p>
+                                <Badge variant={isCorrect ? "default" : "destructive"} className={`text-[10px] h-5 ${isCorrect ? 'bg-emerald-600 text-white' : ''}`}>
+                                  {isCorrect ? 'Exact' : 'Incorrect'}
+                                </Badge>
+                              </div>
+                              <CoverImage
+                                fileId={q.imageFileId}
+                                alt=""
+                                className="mt-2 w-full max-h-72 rounded-lg bg-muted [&>img]:max-h-72 [&>img]:object-contain"
+                                fallback={null}
+                              />
+                              <p className="text-sm font-medium text-foreground mt-1">{q.prompt}</p>
+
+                              <div className="mt-2.5 pt-2 border-t border-border/40 grid sm:grid-cols-2 gap-2 text-xs">
+                                <p className="text-muted-foreground">
+                                  <span className="font-semibold block text-[11px] uppercase">Votre réponse :</span>
+                                  <span className={isCorrect ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-red-700 dark:text-red-400 font-medium'}>
+                                    {feedback?.userAnswer || 'Non répondu'}
+                                  </span>
+                                </p>
+                                {!isCorrect && feedback?.correctAnswer && (
+                                  <p className="text-muted-foreground">
+                                    <span className="font-semibold block text-[11px] uppercase text-emerald-700 dark:text-emerald-400">Bonne réponse attendue :</span>
+                                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                      {feedback.correctAnswer}
+                                    </span>
+                                  </p>
+                                )}
+                              </div>
+
+                              {!isCorrect && (
+                                <div className="mt-3 pt-2 border-t border-red-200/60 dark:border-red-900/40">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-xs h-7 text-primary border-primary/30 hover:bg-primary/5 flex items-center gap-1.5"
+                                    onClick={() => handleExplainError(q, feedback?.userAnswer, feedback?.correctAnswer)}
+                                    disabled={aiExplanations[q.id]?.loading}
+                                  >
+                                    {aiExplanations[q.id]?.loading ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Bot className="h-3.5 w-3.5 text-primary" />
+                                    )}
+                                    <span>{aiExplanations[q.id]?.text ? 'Réexpliquer avec l\'IA' : '🤖 Comprendre mon erreur avec l\'IA'}</span>
+                                  </Button>
+                                  {aiExplanations[q.id]?.text && (
+                                    <div className="mt-2.5 p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs text-foreground leading-relaxed animate-in fade-in duration-200">
+                                      <p className="font-semibold text-primary mb-1 flex items-center gap-1.5">
+                                        <Bot className="h-4 w-4" /> Explication du Tuteur IA :
+                                      </p>
+                                      <p className="text-muted-foreground">{aiExplanations[q.id].text}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </CardContent>
-            <CardFooter className="flex justify-between">
-              <Button
-                variant="outline"
-                disabled={currentQuestion === 0}
-                onClick={() => setCurrentQuestion(q => Math.max(0, q - 1))}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" /> {t('quizPage.previous')}
+            <CardFooter className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border/40 relative z-10 px-6 pb-6">
+              <Button variant="outline" onClick={() => navigate(-1)} className="w-full sm:w-auto flex-1">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                {t('quizPage.results.backToCourse')}
               </Button>
-              {currentQuestion < quiz.questions.length - 1 ? (
-                <Button
-                  onClick={() => setCurrentQuestion(q => Math.min(quiz.questions.length - 1, q + 1))}
-                >
-                  {t('quizPage.next')} <ArrowRight className="h-4 w-4 ml-2" />
+              {!result.passed && (
+                <Button onClick={handleRetry} className="w-full sm:w-auto flex-1 bg-primary text-primary-foreground">
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  {t('quizPage.results.retry')}
                 </Button>
-              ) : (
-                <Button onClick={handleSubmit}>
-                  {t('quizPage.submit')}
+              )}
+              {result.passed && (
+                <Button onClick={() => navigate('/dashboard')} className="w-full sm:w-auto flex-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-medium shadow-md">
+                  <Trophy className="h-4 w-4 mr-2" />
+                  {t('quizPage.results.continue')}
                 </Button>
               )}
             </CardFooter>
           </Card>
-        </div>
-      );
-    }
+        </main>
+      </div>
+    )
+  }
+
+  // Quiz in progress (Isolated Focus Message Box Mode - Typeform / Duolingo style)
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Header with timer */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{quiz.title}</h1>
-        {timeRemaining !== null && (
-          <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
-            timeRemaining < 60 ? 'bg-red-100 text-red-600' : 'bg-muted'
-          }`}>
-            <Clock className="h-4 w-4" />
-            <span className="font-mono font-medium">{formatTime(timeRemaining)}</span>
-          </div>
-        )}
-      </div>
+    <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex flex-col overflow-y-auto selection:bg-primary/20">
+      {/* Minimalist Top Bar */}
+      <header className="sticky top-0 z-20 w-full border-b border-border/60 bg-background/80 backdrop-blur-md px-4 sm:px-8 py-3 flex items-center justify-between gap-3 shrink-0">
+        {/* Exit Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowLeaveDialog(true)}
+          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+        >
+          <X className="h-4 w-4 mr-1.5" />
+          <span className="text-xs sm:text-sm font-medium">Quitter</span>
+        </Button>
 
-      {/* Progress */}
-      <div className="space-y-2">
-        <div className="flex justify-between text-sm">
-          <span>{t('quizPage.questionCounterOf', { current: currentQuestion + 1, total: quiz.questions.length })}</span>
-          <span>{Math.round(progress)}%</span>
+        {/* Center: Title & Question counter */}
+        <div className="flex items-center gap-2 text-center min-w-0">
+          <span className="font-semibold text-xs sm:text-sm text-foreground truncate max-w-[140px] sm:max-w-xs">
+            {quiz.title}
+          </span>
+          <Badge variant="secondary" className="text-[11px] font-semibold shrink-0">
+            {currentQuestion + 1} / {quiz.questions.length}
+          </Badge>
         </div>
-        <Progress value={progress} />
+
+        {/* Right: Flagged count & Smart Timer */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {flaggedQuestions.length > 0 && (
+            <Badge variant="outline" className="hidden sm:flex items-center gap-1 text-amber-600 border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-[11px]">
+              <Flag className="h-3 w-3 fill-amber-500" />
+              <span>{flaggedQuestions.length}</span>
+            </Badge>
+          )}
+
+          {timeRemaining !== null && (
+            <div className={`flex items-center gap-1.5 px-3 py-1 rounded-xl font-mono text-xs sm:text-sm font-bold transition-all ${
+              timeRemaining < 60
+                ? 'bg-red-500 text-white animate-pulse shadow-sm'
+                : timeRemaining < 300
+                ? 'bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200'
+                : 'bg-muted text-foreground'
+            }`}>
+              <Clock className="h-3.5 w-3.5" />
+              <span>{formatTime(timeRemaining)}</span>
+              {timeRemaining < 60 && <span className="text-[10px] hidden sm:inline">(&lt; 1m)</span>}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Top continuous progress bar (Duolingo / Typeform style) */}
+      <div className="w-full bg-muted/60 h-1.5 overflow-hidden shrink-0">
+        <div
+          className="h-full bg-gradient-to-r from-primary via-indigo-500 to-primary transition-all duration-300 ease-out"
+          style={{ width: `${progress}%` }}
+        />
       </div>
 
-      {/* Question */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <Badge variant="outline">{t('quizPage.pointsLabel', { count: currentQ.points })}</Badge>
-            <Badge>
-              {currentQ.type === 'mcq' ? t('quizPage.questionTypes.mcq') :
-               currentQ.type === 'true_false' ? t('quizPage.questionTypes.trueFalse') :
-               currentQ.type === 'short_text' ? t('quizPage.questionTypes.shortText') :
-               t('quizPage.questionTypes.essay')}
-            </Badge>
-          </div>
-          <CardTitle className="text-lg mt-4">{currentQ.prompt}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {currentQ.choices.map((choice) => (
-              <button
-                key={choice.id}
-                onClick={() => handleAnswer(currentQ.id, String(choice.id))}
-                className={`w-full p-4 text-left rounded-lg border-2 transition-all ${
-                  currentAnswer === String(choice.id)
-                    ? 'border-primary bg-primary/10'
-                    : 'border-border hover:border-primary/50'
+      {/* Central Arena containing the Message Box */}
+      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 w-full max-w-3xl mx-auto space-y-4 my-auto">
+        {/* Central Question Message Box Card */}
+        <Card className="w-full border border-border/80 shadow-2xl rounded-2xl bg-card/95 backdrop-blur-md overflow-hidden relative animate-fade-in-up">
+          <div className="h-1 bg-gradient-to-r from-primary via-indigo-500 to-primary animate-gradient-flow" />
+          <CardHeader className="pb-3 pt-6 px-6">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="font-semibold text-xs">
+                  {t('quizPage.pointsLabel', { count: currentQ.points })}
+                </Badge>
+                <Badge variant="secondary" className="text-xs">
+                  {currentQ.type === 'mcq' ? t('quizPage.questionTypes.mcq') :
+                   currentQ.type === 'true_false' ? t('quizPage.questionTypes.trueFalse') :
+                   currentQ.type === 'short_text' ? t('quizPage.questionTypes.shortText') :
+                   t('quizPage.questionTypes.essay')}
+                </Badge>
+                {currentAnswer && (
+                  <Badge className="bg-emerald-500 text-white text-[10px] flex items-center gap-1">
+                    <Check className="h-3 w-3" /> Répondue
+                  </Badge>
+                )}
+              </div>
+              {/* Flag button to review later */}
+              <Button
+                type="button"
+                variant={flaggedQuestions.includes(currentQ.id) ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setFlaggedQuestions(prev =>
+                    prev.includes(currentQ.id) ? prev.filter(id => id !== currentQ.id) : [...prev, currentQ.id]
+                  )
+                }}
+                className={`h-7 text-xs flex items-center gap-1.5 transition-all ${
+                  flaggedQuestions.includes(currentQ.id)
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center ${
-                    currentAnswer === String(choice.id)
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-muted-foreground'
-                  }`}>
-                    {currentAnswer === String(choice.id) && <Check className="h-4 w-4" />}
-                  </div>
-                  <span>{choice.label}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </CardContent>
-        <CardFooter className="flex justify-between">
-          <Button
-            variant="outline"
-            onClick={() => setCurrentQuestion((prev) => prev - 1)}
-            disabled={currentQuestion === 0}
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            {t('quizPage.previous')}
-          </Button>
-          {currentQuestion === quiz.questions.length - 1 ? (
-            <Button
-              onClick={handleSubmit}
-              disabled={submitMutation.isPending || answers.length < quiz.questions.length}
-            >
-              {submitMutation.isPending ? t('quizPage.submitting') : t('quizPage.finishQuiz')}
-            </Button>
-          ) : (
-            <Button onClick={() => setCurrentQuestion((prev) => prev + 1)}>
-              {t('quizPage.next')}
-              <ArrowRight className="h-4 w-4 ml-2" />
-            </Button>
-          )}
-        </CardFooter>
-      </Card>
+                <Flag className={`h-3 w-3 ${flaggedQuestions.includes(currentQ.id) ? 'fill-white' : ''}`} />
+                <span>{flaggedQuestions.includes(currentQ.id) ? 'Marquée pour révision' : 'Marquer'}</span>
+              </Button>
+            </div>
+            <CoverImage
+              fileId={currentQ.imageFileId}
+              alt=""
+              className="mt-4 w-full max-h-72 rounded-lg bg-muted [&>img]:max-h-72 [&>img]:object-contain"
+              fallback={null}
+            />
+            <CardTitle className="text-lg sm:text-2xl font-bold mt-4 leading-snug text-foreground">
+              {currentQ.prompt}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-2 px-6">
+            {/* MCQ / True-False choices */}
+            {currentQ.choices && currentQ.choices.length > 0 && (
+              <div className="space-y-2.5">
+                {currentQ.choices.map((choice, choiceIdx) => {
+                  const isSelected = currentAnswer === String(choice.id)
+                  const letter = ['A', 'B', 'C', 'D', 'E', 'F'][choiceIdx] || choiceIdx + 1
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      onClick={() => handleAnswer(currentQ.id, String(choice.id))}
+                      className={`w-full p-4 text-left rounded-xl border-2 transition-all duration-200 cursor-pointer group flex items-center justify-between gap-3 ${
+                        isSelected
+                          ? 'border-primary bg-primary/10 shadow-sm scale-[1.01]'
+                          : 'border-border/80 hover:border-primary/50 bg-card hover:bg-muted/30 hover:translate-x-1'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 flex-1 min-w-0">
+                        <div className={`h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border transition-all ${
+                          isSelected
+                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                            : 'bg-muted/60 text-muted-foreground border-border group-hover:border-primary/40 group-hover:bg-primary/5 group-hover:text-primary'
+                        }`}>
+                          {letter}
+                        </div>
+                        <span className={`text-sm font-medium leading-snug ${isSelected ? 'text-primary font-semibold' : 'text-foreground'}`}>
+                          {choice.label}
+                        </span>
+                      </div>
+                      <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
+                        isSelected
+                          ? 'border-primary bg-primary text-white scale-110'
+                          : 'border-muted-foreground/30 group-hover:border-primary/40'
+                      }`}>
+                        {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
 
-      {/* Question navigation */}
-      <Card>
-        <CardContent className="p-4">
-          <p className="text-sm font-medium mb-3">{t('quizPage.quickNav')}</p>
-          <div className="flex flex-wrap gap-2">
-            {quiz.questions.map((q, i) => {
-              const hasAnswer = answers.some((a) => a.questionId === q.id)
-              return (
-                <button
-                  key={q.id}
-                  onClick={() => setCurrentQuestion(i)}
-                  className={`h-10 w-10 rounded-lg font-medium transition-all ${
-                    i === currentQuestion
-                      ? 'bg-primary text-primary-foreground'
-                      : hasAnswer
-                      ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                      : 'bg-muted hover:bg-muted/80'
-                  }`}
+            {/* Text/Essay input if applicable */}
+            {(currentQ.type === 'short_text' || currentQ.type === 'essay') && (
+              <textarea
+                className="w-full border rounded-xl p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 bg-background transition-all"
+                rows={currentQ.type === 'essay' ? 6 : 3}
+                value={currentAnswer || ''}
+                onChange={e => handleAnswer(currentQ.id, e.target.value)}
+                placeholder={currentQ.type === 'essay' ? t('quizPage.essayPlaceholder') : t('quizPage.shortAnswerPlaceholder')}
+              />
+            )}
+          </CardContent>
+          <CardFooter className="flex items-center justify-between pt-4 pb-5 px-6 border-t border-border/40 bg-muted/10">
+            <Button
+              variant="outline"
+              onClick={() => setCurrentQuestion((prev) => Math.max(0, prev - 1))}
+              disabled={currentQuestion === 0}
+              size="sm"
+              className="hover:bg-muted/60"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1.5" />
+              {t('quizPage.previous')}
+            </Button>
+
+            <div className="flex items-center gap-2">
+              {currentQuestion < quiz.questions.length - 1 ? (
+                <Button
+                  onClick={() => setCurrentQuestion((prev) => Math.min(quiz.questions.length - 1, prev + 1))}
+                  size="sm"
+                  className="group"
                 >
-                  {i + 1}
-                </button>
-              )
-            })}
+                  {t('quizPage.next')}
+                  <ArrowRight className="h-4 w-4 ml-1.5 group-hover:translate-x-0.5 transition-transform" />
+                </Button>
+              ) : null}
+
+              <Button
+                onClick={handlePreSubmit}
+                disabled={submitMutation.isPending}
+                size="sm"
+                className={`font-semibold transition-all ${
+                  currentQuestion === quiz.questions.length - 1
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md'
+                    : 'bg-primary hover:bg-primary/90 text-primary-foreground'
+                }`}
+              >
+                {submitMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    {t('quizPage.submitting')}
+                  </>
+                ) : (
+                  <>
+                    <CheckSquare className="h-4 w-4 mr-1.5" />
+                    {t('quizPage.finishQuiz')}
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
+
+        {/* Question quick navigation dock */}
+        <Card className="w-full border-border/70 shadow-sm rounded-xl bg-card/80 backdrop-blur-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <span>{t('quizPage.quickNav')}</span>
+                <span className="text-[11px] font-normal lowercase">({answers.length}/{quiz.questions.length} complétées)</span>
+              </p>
+              <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Répondue ({answers.length})</span>
+                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Révision ({flaggedQuestions.length})</span>
+                <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" /> À faire ({quiz.questions.length - answers.length})</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {quiz.questions.map((q, i) => {
+                const hasAnswer = answers.some((a) => a.questionId === q.id)
+                const isFlagged = flaggedQuestions.includes(q.id)
+                const isCurrent = i === currentQuestion
+                return (
+                  <button
+                    key={q.id}
+                    onClick={() => setCurrentQuestion(i)}
+                    className={`h-9 w-9 rounded-xl font-medium text-xs transition-all duration-200 relative flex items-center justify-center cursor-pointer ${
+                      isCurrent
+                        ? 'ring-2 ring-primary ring-offset-2 bg-primary text-primary-foreground font-bold shadow-md scale-105'
+                        : isFlagged
+                        ? 'bg-amber-100 text-amber-900 border border-amber-400 dark:bg-amber-950/60 dark:text-amber-200 hover:scale-105'
+                        : hasAnswer
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 hover:scale-105'
+                        : 'bg-muted hover:bg-muted/80 text-muted-foreground hover:scale-105'
+                    }`}
+                    title={`Question ${i + 1} : ${q.prompt}`}
+                  >
+                    <span>{i + 1}</span>
+                    {isFlagged && (
+                      <span className="absolute -top-1 -right-1 h-3.5 w-3.5 bg-amber-500 rounded-full flex items-center justify-center text-[8px] text-white shadow-xs">
+                        🚩
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+
+      {/* Incomplete questions confirmation modal */}
+      <Dialog open={showIncompleteDialog} onOpenChange={setShowIncompleteDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="h-12 w-12 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 mx-auto">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg">Questions sans réponse</DialogTitle>
+            <DialogDescription className="text-center text-sm">
+              Il vous reste <span className="font-bold text-foreground">{quiz.questions.length - answers.length}</span> question(s) sans réponse sur {quiz.questions.length}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-48 overflow-y-auto p-2 bg-muted/40 rounded-xl space-y-1.5 text-xs">
+            {quiz.questions
+              .filter(q => !answers.some(a => a.questionId === q.id))
+              .map((q) => {
+                const targetIdx = quiz.questions.indexOf(q)
+                return (
+                  <div
+                    key={q.id}
+                    onClick={() => {
+                      setCurrentQuestion(targetIdx)
+                      setShowIncompleteDialog(false)
+                    }}
+                    className="p-2.5 rounded-lg bg-card hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors flex items-center justify-between border border-border/50"
+                  >
+                    <span className="font-medium truncate flex-1">
+                      Question {targetIdx + 1} : {q.prompt}
+                    </span>
+                    <span className="text-primary shrink-0 ml-2 font-semibold">Répondre &rarr;</span>
+                  </div>
+                )
+              })}
           </div>
-        </CardContent>
-      </Card>
+          <DialogFooter className="flex-col sm:flex-row gap-2 pt-2">
+            <Button variant="outline" onClick={() => setShowIncompleteDialog(false)} className="flex-1">
+              Compléter mes réponses
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setShowIncompleteDialog(false)
+                handleSubmit()
+              }}
+              disabled={submitMutation.isPending}
+              className="flex-1"
+            >
+              {submitMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Soumettre quand même
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation avant de quitter la passation */}
+      <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('quizPage.leaveDialog.title')}</DialogTitle>
+            <DialogDescription>
+              {t('quizPage.leaveDialog.description')} <br />
+              <span className="font-semibold text-destructive">{t('quizPage.leaveDialog.warning')}</span>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowLeaveDialog(false);
+              setPendingTx(null);
+            }}>
+              {t('quizPage.leaveDialog.stay')}
+            </Button>
+            <Button variant="destructive" onClick={() => {
+              setShowLeaveDialog(false);
+              if (pendingTx) {
+                pendingTx.retry();
+                setPendingTx(null);
+              } else {
+                navigate(-1);
+              }
+            }}>
+              {t('quizPage.leaveDialog.leave')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
+

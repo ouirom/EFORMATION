@@ -112,7 +112,7 @@ describe('POST /certificates/watermarks', () => {
     expect(response.status).toBe(201);
     expect(response.body.data).toMatchObject({ id: 9, name: 'Logo', isDefault: true });
     expect(mockedExecute).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE certificate_watermarks SET is_default = 0'),
+      expect.stringContaining('UPDATE certificate_watermarks SET is_default = FALSE'),
       expect.any(Object)
     );
   });
@@ -184,7 +184,7 @@ describe('PUT /certificates/watermarks/:id', () => {
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ id: 7, isDefault: true });
     expect(mockedExecute).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE certificate_watermarks SET is_default = 0'),
+      expect.stringContaining('UPDATE certificate_watermarks SET is_default = FALSE'),
       expect.any(Object)
     );
   });

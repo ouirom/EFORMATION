@@ -20,7 +20,7 @@ import {
 import { ExternalParticipantService } from '../services/external-participant.service';
 import { ExternalEntityService, externalEntityNameSql, normalizeEntityName } from '../services/external-entity.service';
 import { config } from '../config';
-import { effectiveExternalTheme } from '../utils/externalTheme';
+import { effectiveExternalTheme, effectiveSidebarColor } from '../utils/externalTheme';
 import { SessionService } from '../services/session.service';
 import { AuditService } from '../services/audit.service';
 import { parseUserAgent } from '../utils/clientInfo';
@@ -145,7 +145,7 @@ router.get('/branding', async (req: TenantRequest, res, next) => {
     }
     const rows = await DatabaseService.query<any>(
       `SELECT t.name, s.logo_url, s.primary_color, s.secondary_color,
-              s.external_accent_color, s.external_surface_color
+              s.external_accent_color, s.external_surface_color, s.sidebar_color
        FROM tenants t LEFT JOIN tenant_settings s ON s.tenant_id = t.id
        WHERE t.id = @tenantId`,
       { tenantId: req.tenantId }
@@ -160,6 +160,8 @@ router.get('/branding', async (req: TenantRequest, res, next) => {
         secondaryColor: row?.secondary_color ?? null,
         // Partner theme of the external portal (/external/login), defaults when unset.
         ...effectiveExternalTheme(row),
+        // Staff "menu and panels" color (sidebar, top bar, /login brand panel); null = default look.
+        sidebarColor: effectiveSidebarColor(row),
       },
     });
   } catch (error) {

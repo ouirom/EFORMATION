@@ -176,7 +176,7 @@ export default function NotificationsPage() {
                 const content = (
                   <Card
                     className={`transition-colors cursor-pointer hover:bg-muted/50 ${
-                      !notification.read_at ? 'border-l-4 border-l-primary bg-primary/5' : ''
+                      !notification.read_at ? 'bg-primary/5' : ''
                     }`}
                     onClick={() => {
                       if (!notification.read_at) {

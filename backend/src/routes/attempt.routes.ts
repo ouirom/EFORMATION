@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { PendingNotificationService } from '../services/pending-notification.service';
 import { config } from '../config';
@@ -87,12 +87,9 @@ router.post(
 
       let questionIds: number[];
       if (quiz.questions_to_draw && quiz.questions_to_draw < allQuestions.length) {
-        // TOP is a SQL Server prefix, LIMIT is a Postgres suffix — needs the full
-        // query branched rather than a single substitutable fragment.
+        // Random draw of questions_to_draw questions.
         const drawn = await DatabaseService.query<{ id: number }>(
-          IS_PG
-            ? `SELECT id FROM questions WHERE quiz_id = @quizId ORDER BY ${db.randomOrder()} LIMIT @drawCount`
-            : `SELECT TOP (@drawCount) id FROM questions WHERE quiz_id = @quizId ORDER BY ${db.randomOrder()}`,
+          `SELECT id FROM questions WHERE quiz_id = @quizId ORDER BY ${db.randomOrder()} LIMIT @drawCount`,
           { quizId, drawCount: quiz.questions_to_draw }
         );
         questionIds = drawn.map((q) => q.id);
@@ -101,13 +98,9 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent, question_ids)
+        `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent, question_ids)
              VALUES (@tenantId, @quizId, @userId, ${db.now()}, 0, @questionIds)
-             RETURNING id`
-          : `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent, question_ids)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @quizId, @userId, ${db.now()}, 0, @questionIds)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           quizId,
@@ -188,13 +181,9 @@ router.post(
       } else {
         // Create attempt
         const attemptResult = await DatabaseService.query<{ id: number }>(
-          IS_PG
-            ? `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent)
+          `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent)
                VALUES (@tenantId, @quizId, @userId, ${db.now()}, @timeSpent)
-               RETURNING id`
-            : `INSERT INTO quiz_attempts (tenant_id, quiz_id, user_id, started_at, time_spent)
-               OUTPUT INSERTED.id
-               VALUES (@tenantId, @quizId, @userId, ${db.now()}, @timeSpent)`,
+               RETURNING id`,
           {
             tenantId: req.user!.tenantId,
             quizId,
@@ -349,13 +338,9 @@ router.post(
 
       // Create new attempt
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO attempts (tenant_id, quiz_id, user_id, status)
+        `INSERT INTO attempts (tenant_id, quiz_id, user_id, status)
              VALUES (@tenantId, @quizId, @userId, 'in_progress')
-             RETURNING id`
-          : `INSERT INTO attempts (tenant_id, quiz_id, user_id, status)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @quizId, @userId, 'in_progress')`,
+             RETURNING id`,
         { tenantId: req.user!.tenantId, quizId, userId: req.user!.id }
       );
 
@@ -529,11 +514,8 @@ router.post('/:id/submit', authenticate, async (req: AuthRequest, res, next) => 
 
     // Award badge if passed
     if (passed) {
-      // JSON_VALUE/->> both return text, so the min_score comparison needs an
-      // explicit numeric cast on the pg side (mssql implicitly converts nvarchar to int).
-      const minScoreExpr = IS_PG
-        ? `(${db.jsonExtract('b.criteria', 'min_score')})::numeric`
-        : db.jsonExtract('b.criteria', 'min_score');
+      // ->> returns text, so the min_score comparison needs an explicit numeric cast.
+      const minScoreExpr = `(${db.jsonExtract('b.criteria', 'min_score')})::numeric`;
 
       const badges = await DatabaseService.query<any>(
         `SELECT b.id FROM badges b
@@ -605,7 +587,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
     const showAnswers = attempts[0].status === 'graded';
     
     const answers = await DatabaseService.query<any>(
-      `SELECT a.*, q.prompt, q.type,
+      `SELECT a.*, q.prompt, q.type, q.image_file_id,
               ${showAnswers ? 'a.is_correct, c.is_correct as correct_choice,' : ''}
               c.label as selected_choice
        FROM answers a
@@ -620,7 +602,11 @@ router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
       success: true,
       data: {
         ...attempts[0],
-        answers,
+        answers: answers.map((a: any) => ({
+          ...a,
+          image_file_id: a.image_file_id ?? null,
+          imageFileId: a.image_file_id ?? null,
+        })),
       },
     });
   } catch (error) {

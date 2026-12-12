@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { AuditService } from './audit.service';
 import { NotificationService } from './notification.service';
 import { PendingNotificationService } from './pending-notification.service';
@@ -185,10 +185,8 @@ export class AuthService {
     let result: { id: number }[];
     try {
       result = await DatabaseService.query<{ id: number }>(
-        // Booleans are bound as params (not `0`/`1`/`TRUE` literals) so the driver's own
-        // type binding handles mssql BIT vs pg boolean without a dialect branch here.
-        IS_PG
-          ? `INSERT INTO users (
+        // Booleans are bound as params (not `0`/`1`/`TRUE` literals).
+        `INSERT INTO users (
               tenant_id, email, username, password_hash, display_name, role,
               enterprise_id, subsidiary_id, direction_id, service_id, is_active, status, password_changed_at,
               external_company, external_entity_id, external_entity_proposal, job_title, phone
@@ -198,18 +196,7 @@ export class AuthService {
               @enterpriseId, @subsidiaryId, @directionId, @serviceId, @isActive, @status, ${db.now()},
               @externalCompany, @externalEntityId, @externalEntityProposal, COALESCE(@jobTitle, 'Défaut'), @phone
             )
-            RETURNING id`
-          : `INSERT INTO users (
-              tenant_id, email, username, password_hash, display_name, role,
-              enterprise_id, subsidiary_id, direction_id, service_id, is_active, status, password_changed_at,
-              external_company, external_entity_id, external_entity_proposal, job_title, phone
-            )
-            OUTPUT INSERTED.id
-            VALUES (
-              @tenantId, @email, @username, @passwordHash, @displayName, @role,
-              @enterpriseId, @subsidiaryId, @directionId, @serviceId, @isActive, @status, ${db.now()},
-              @externalCompany, @externalEntityId, @externalEntityProposal, COALESCE(@jobTitle, 'Défaut'), @phone
-            )`,
+            RETURNING id`,
         {
           tenantId: data.tenantId,
           email: data.email,
@@ -825,13 +812,9 @@ export class AuthService {
         await this.assertEmailDomainAllowed(tenantId, profile.email);
 
         const result = await DatabaseService.query<{ id: number }>(
-          IS_PG
-            ? `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
+          `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
                VALUES (@tenantId, @email, 'SSO_USER', @displayName, 'agent', @isActive)
-               RETURNING id`
-            : `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
-               OUTPUT INSERTED.id
-               VALUES (@tenantId, @email, 'SSO_USER', @displayName, 'agent', @isActive)`,
+               RETURNING id`,
           {
             tenantId,
             email: profile.email,
@@ -982,13 +965,9 @@ export class AuthService {
       await this.assertEmailDomainAllowed(tenantId, profile.email);
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
+        `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
              VALUES (@tenantId, @email, 'LDAP_USER', @displayName, 'agent', @isActive)
-             RETURNING id`
-          : `INSERT INTO users (tenant_id, email, password_hash, display_name, role, is_active)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @email, 'LDAP_USER', @displayName, 'agent', @isActive)`,
+             RETURNING id`,
         { tenantId, email: profile.email, displayName: profile.displayName, isActive: true }
       );
 

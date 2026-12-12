@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import multer from 'multer';
 import { authenticate, authorize, AuthRequest, ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { AuditService } from '../services/audit.service';
 import { NotificationService } from '../services/notification.service';
 import { PendingNotificationService } from '../services/pending-notification.service';
@@ -123,8 +123,7 @@ router.post(
     let result: { id: number }[];
     try {
       result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO users (
+        `INSERT INTO users (
               tenant_id, email, username, password_hash, display_name, role, job_title,
               enterprise_id, subsidiary_id, direction_id, service_id, supervisor_id, is_active
             )
@@ -132,16 +131,7 @@ router.post(
               @tenantId, @email, @username, @passwordHash, @displayName, @role, @jobTitle,
               @enterpriseId, @subsidiaryId, @directionId, @serviceId, @supervisorId, @isActive
             )
-            RETURNING id`
-          : `INSERT INTO users (
-              tenant_id, email, username, password_hash, display_name, role, job_title,
-              enterprise_id, subsidiary_id, direction_id, service_id, supervisor_id, is_active
-            )
-            OUTPUT INSERTED.id
-            VALUES (
-              @tenantId, @email, @username, @passwordHash, @displayName, @role, @jobTitle,
-              @enterpriseId, @subsidiaryId, @directionId, @serviceId, @supervisorId, @isActive
-            )`,
+            RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           email: req.body.email,
@@ -365,8 +355,7 @@ router.post(
         const username = email.split('@')[0] + '_' + Date.now().toString(36) + i;
 
         const result = await DatabaseService.query<{ id: number }>(
-          IS_PG
-            ? `INSERT INTO users (
+          `INSERT INTO users (
                 tenant_id, email, username, password_hash, display_name, role,
                 enterprise_id, subsidiary_id, direction_id, service_id, supervisor_id, is_active
               )
@@ -374,16 +363,7 @@ router.post(
                 @tenantId, @email, @username, @passwordHash, @displayName, @role,
                 @enterpriseId, @subsidiaryId, @directionId, @serviceId, @supervisorId, @isActive
               )
-              RETURNING id`
-            : `INSERT INTO users (
-                tenant_id, email, username, password_hash, display_name, role,
-                enterprise_id, subsidiary_id, direction_id, service_id, supervisor_id, is_active
-              )
-              OUTPUT INSERTED.id
-              VALUES (
-                @tenantId, @email, @username, @passwordHash, @displayName, @role,
-                @enterpriseId, @subsidiaryId, @directionId, @serviceId, @supervisorId, @isActive
-              )`,
+              RETURNING id`,
           { tenantId, email, username, passwordHash, displayName, role, ...placement, supervisorId, isActive: true }
         );
 
@@ -634,16 +614,11 @@ router.get('/search', authenticate, asyncHandler(async (req: AuthRequest, res) =
   }
 
   const users = await DatabaseService.query<any>(
-    IS_PG
-      ? `SELECT id, display_name, email, avatar_url, role
+    `SELECT id, display_name, email, avatar_url, role
          FROM users u
          WHERE ${whereClauses.join(' AND ')}
          ORDER BY display_name
-         LIMIT @limit`
-      : `SELECT TOP (@limit) id, display_name, email, avatar_url, role
-         FROM users u
-         WHERE ${whereClauses.join(' AND ')}
-         ORDER BY display_name`,
+         LIMIT @limit`,
     params
   );
 

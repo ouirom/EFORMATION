@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { normalizeIp, parseUserAgent } from '../utils/clientInfo';
 
@@ -39,7 +39,7 @@ const sqlList = (values: string[]) => values.map((v) => `'${v}'`).join(', ');
 
 // metadata is JSON text; the IP is pulled out without casting the whole column
 // (a single malformed legacy row must not break the screen).
-const METADATA_IP = IS_PG ? `substring(a.metadata from '"ip":"([^"]+)"')` : `JSON_VALUE(a.metadata, '$.ip')`;
+const METADATA_IP = `substring(a.metadata from '"ip":"([^"]+)"')`;
 
 const PERIOD_HOURS: Record<string, number> = { '24h': 24, '7d': 24 * 7, '30d': 24 * 30, '90d': 24 * 90 };
 

@@ -145,14 +145,14 @@ export default function BadgesPage() {
           </CardContent>
         </Card>
         
-        <Card className="bg-gradient-to-br from-purple-50 to-violet-50 dark:from-purple-900/20 dark:to-violet-900/20 border-purple-200 dark:border-purple-800">
+        <Card className="bg-gradient-to-br from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 border-orange-200 dark:border-orange-800">
           <CardContent className="p-4 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-full bg-purple-500/20 flex items-center justify-center">
-              <Flame className="h-6 w-6 text-purple-500" />
+            <div className="h-12 w-12 rounded-full bg-orange-500/20 flex items-center justify-center">
+              <Flame className="h-6 w-6 text-orange-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-purple-700 dark:text-purple-300">{stats.courseBadges}</p>
-              <p className="text-sm text-purple-600/70 dark:text-purple-400/70">{t('stats.courseBadges')}</p>
+              <p className="text-2xl font-bold text-orange-700 dark:text-orange-300">{stats.courseBadges}</p>
+              <p className="text-sm text-orange-600/70 dark:text-orange-400/70">{t('stats.courseBadges')}</p>
             </div>
           </CardContent>
         </Card>
@@ -163,7 +163,7 @@ export default function BadgesPage() {
         <Card className="bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-900/20 dark:to-amber-900/20 border-2 border-yellow-300 dark:border-yellow-700">
           <CardContent className="p-6">
             <h3 className="font-semibold mb-4 flex items-center gap-2 text-yellow-800 dark:text-yellow-300">
-              <Sparkles className="h-5 w-5 text-yellow-500 animate-bounce" />
+              <Sparkles className="h-5 w-5 text-yellow-500" />
               {t('recentlyEarned')}
             </h3>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -249,7 +249,7 @@ function BadgeCard({ badge }: { badge: any }) {
       case 'course_start':
         return { icon: '🚀', color: 'blue', label: t('types.courseStart') }
       case 'course_completion':
-        return { icon: '🎓', color: 'purple', label: t('types.courseCompletion') }
+        return { icon: '🎓', color: 'orange', label: t('types.courseCompletion') }
       default:
         return { icon: '🎖️', color: 'gray', label: t('types.default') }
     }
@@ -273,10 +273,10 @@ function BadgeCard({ badge }: { badge: any }) {
       border: 'border-blue-300 dark:border-blue-700',
       text: 'text-blue-700 dark:text-blue-300'
     },
-    purple: { 
-      bg: 'bg-gradient-to-br from-purple-100 to-violet-100 dark:from-purple-900/30 dark:to-violet-900/30', 
-      border: 'border-purple-300 dark:border-purple-700',
-      text: 'text-purple-700 dark:text-purple-300'
+    orange: {
+      bg: 'bg-gradient-to-br from-orange-100 to-red-100 dark:from-orange-900/30 dark:to-red-900/30',
+      border: 'border-orange-300 dark:border-orange-700',
+      text: 'text-orange-700 dark:text-orange-300'
     },
     gray: { 
       bg: 'bg-gray-100 dark:bg-gray-800', 

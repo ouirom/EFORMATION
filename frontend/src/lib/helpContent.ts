@@ -15,6 +15,9 @@ export const helpTopics: HelpTopic[] = [
   { pattern: '/external/register', key: 'externalRegister' },
   { pattern: '/external/activate', key: 'externalActivate' },
   { pattern: '/security/not-me', key: 'notMe' },
+  { pattern: '/auth/callback/:provider', key: 'ssoCallback' },
+  { pattern: '/verify-certificate/:serial', key: 'verifyCertificate' },
+  { pattern: '/legal', key: 'legal' },
 
   // --- Learner ---
   { pattern: '/dashboard', key: 'dashboard' },

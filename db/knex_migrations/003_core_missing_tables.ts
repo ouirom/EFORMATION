@@ -1,13 +1,9 @@
 import type { Knex } from 'knex';
 
 /**
- * Knex equivalent of db/migrations/003_core_missing_tables.sql — proof that
- * the SQL-Server migration set can be re-expressed portably via the Knex
- * schema builder (see the DBMS-portability plan). Guards each table with
- * `hasTable` so it's a no-op against a database where the original .sql
- * migration already ran (mirrors that file's `IF OBJECT_ID(...) IS NULL`
- * guards). The other 9 migration files remain .sql-only for now — this one
- * file is the pattern to follow when converting the rest.
+ * Core tables (course_assignments, ...) created through the Knex schema builder.
+ * Each table is guarded by `hasTable`, so this is a no-op against a database
+ * where it already exists.
  */
 export async function up(knex: Knex): Promise<void> {
   const now = knex.fn.now();

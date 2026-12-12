@@ -83,9 +83,9 @@ export default function LessonsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="animate-fade-in-up">
         <h1 className="text-3xl font-bold flex items-center gap-2">
-          <Library className="h-7 w-7" />
+          <Library className="h-7 w-7 text-primary" />
           {t('lessonsPage.title')}
         </h1>
         <p className="text-muted-foreground">{t('lessonsPage.subtitle')}</p>
@@ -94,13 +94,13 @@ export default function LessonsPage() {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <div className="flex flex-col md:flex-row md:items-center gap-4">
           <TabsList>
-            <TabsTrigger value="inProgress">
+            <TabsTrigger value="inProgress" className="transition-all">
               {t('lessonCatalog.inProgress')} ({counts?.inProgress ?? 0})
             </TabsTrigger>
-            <TabsTrigger value="mandatory">
+            <TabsTrigger value="mandatory" className="transition-all">
               {t('lessonCatalog.mandatory')} ({counts?.mandatory ?? 0})
             </TabsTrigger>
-            <TabsTrigger value="all">
+            <TabsTrigger value="all" className="transition-all">
               {t('lessonCatalog.all')} ({counts?.all ?? 0})
             </TabsTrigger>
           </TabsList>
@@ -139,7 +139,7 @@ export default function LessonsPage() {
               <QueryError onRetry={() => refetch()} />
             ) : lessons.length > 0 ? (
               <>
-                <div className="grid gap-2">
+                <div className="grid gap-2 animate-fade-in-up">
                   {lessons.map((lesson: any) => (
                     <LessonRow key={lesson.id} lesson={lesson} />
                   ))}

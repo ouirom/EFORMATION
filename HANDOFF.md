@@ -25,9 +25,9 @@ Ou séparément : `npm run dev:backend` / `npm run dev:frontend`.
 
 **Base de données** : PostgreSQL 18 en service Windows local (pas de Docker), base
 `db_eformation`. `backend/.env` (gitignored, jamais committé) contient déjà
-`DB_CLIENT=pg` + les identifiants — rien à configurer pour relancer sur cette machine.
+les identifiants PostgreSQL — rien à configurer pour relancer sur cette machine.
 Voir [Base de données](#base-de-données--postgresql-actif-sql-server-en-repli) pour l'historique
-et comment revenir à SQL Server si besoin.
+
 
 **Connexion** : la page de connexion propose 6 comptes de démonstration en un clic
 (Super Admin, Admin, Director, Manager, Supervisor, Agent), tous avec le mot de passe
@@ -44,14 +44,14 @@ et comment revenir à SQL Server si besoin.
 |---|---|
 | Backend | Node.js + TypeScript, Express, Socket.IO (chat/live temps réel) |
 | Frontend | React 18 + TypeScript, Vite, TailwindCSS, Radix UI, TanStack Query, React Router v6 |
-| Base de données | PostgreSQL (actif) via Knex.js, SQL Server (repli, driver natif `mssql`) |
+| Base de données | PostgreSQL via Knex.js |
 | Auth | JWT (access + refresh), + SSO (`oauth.service.ts`) et LDAP (`ldap.service.ts`) |
 
 Répertoires clés :
 - `backend/src/routes/` — un fichier par domaine (users, courses, chat, live-session, badges, notifications, certificates, admin...)
 - `backend/src/database/db-helpers.ts` — couche d'abstraction SQL portable (voir ci-dessous)
 - `frontend/src/pages/` — une page par route, `frontend/src/pages/admin/` pour l'espace admin
-- `db/bci_lms_schema_postgres.sql` et `db/bci_lms_schema_sqlserver.sql` — schémas complets et synchronisés (71 tables chacun), tous deux générés par introspection de la base SQL Server réelle (voir [Base de données](#base-de-données--postgresql-actif-sql-server-en-repli))
+- `db/bci_lms_schema_postgres.sql` — schéma complet (voir [Base de données](#base-de-données--postgresql))
 
 Un guide utilisateur avec capture d'écran de chaque page de l'application (généré en pilotant
 Chrome sur l'app réelle) a été produit le 2026-08-10 — demander si besoin, il n'est pas dans le
@@ -59,62 +59,26 @@ dépôt (fichier `.docx` envoyé directement).
 
 ---
 
-## Base de données — PostgreSQL actif, SQL Server en repli
+## Base de données — PostgreSQL
 
-Le backend a été rendu portable entre SGBD via Knex.js (`backend/src/database/knex.ts`,
-`backend/src/database/db-helpers.ts`), puis réellement basculé sur PostgreSQL le 2026-08-09.
-Contrôlé par `DB_CLIENT` dans `.env` (`pg` ou `mssql`, défaut `mssql` si absent).
+Le backend tourne exclusivement sur PostgreSQL via Knex.js (`backend/src/database/knex.ts`,
+`backend/src/database/db-helpers.ts`). Tout le support SQL Server (driver `mssql`, `DB_CLIENT`,
+schéma et scripts T-SQL, anciennes migrations `001`–`020`) a été retiré le 2026-12-12.
 
-- Les **576 points d'accès SQL brut** du backend sont tous dialect-aware (plus de
-  `SYSUTCDATETIME`/`OUTPUT INSERTED.id`/`OPENJSON`/`ISNULL`/`TOP` non branché qui traînerait hors
-  d'un bloc `IS_PG`).
-- **Toutes les données réelles ont été migrées** (920 lignes / 59 tables) vers Postgres via
-  `db/scripts/migrate_data_to_postgres.js`. SQL Server n'a pas été touché — repasser dessus est
-  un simple changement de `DB_CLIENT=mssql` dans `.env`, sans perte de données d'un côté ou de
-  l'autre.
-- Les deux schémas committés sont **générés par introspection de la base SQL Server réelle**
-  (`sys.tables`/`sys.columns`/`sys.foreign_keys`), jamais édités à la main. SQL Server est le
-  schéma "source" par convention (c'est lui qui reçoit les nouveaux `db/migrations/*.sql`), et
-  Postgres est traduit à partir de lui. Pour régénérer les deux depuis `backend/` :
-  ```
-  node ../db/scripts/dump_mssql_schema.js ../db/scripts/.tmp
-  node ../db/scripts/gen_mssql_schema.js ../db/scripts/.tmp
-  node ../db/scripts/gen_pg_schema.js ../db/scripts/.tmp
-  ```
-  Ça régénère les *fichiers* `.sql` — ça n'applique rien. Pour SQL Server, rejouer le fichier
-  généré via `sqlcmd` (guardé `IF OBJECT_ID(...) IS NULL`, sans danger à ré-exécuter). Pour
-  Postgres, il n'y a pas d'équivalent générique "rejoue tout le fichier" une fois que des tables
-  existent déjà des deux côtés — les `ALTER TABLE ADD CONSTRAINT` ne sont pas idempotents côté
-  Postgres. `db/scripts/apply_new_tables_to_postgres.js` montre le pattern utilisé pour ajouter
-  seulement les tables/colonnes réellement nouvelles à la base Postgres live sans toucher à
-  l'existant — à adapter (ou écrire un script similaire) si de nouvelles tables sont ajoutées côté
-  SQL Server plus tard.
+- Création de la base **manuelle** (ni Docker ni démarrage backend ne la font) : procédure
+  dans `db/README.md`. Schéma complet : `db/bci_lms_schema_postgres.sql`. Les migrations `db/migrations/*.sql` restantes (021+) sont des scripts Postgres
+  idempotents appliqués à la main ; `db/scripts/apply_new_tables_to_postgres.js` montre le
+  pattern pour ajouter de nouvelles tables à une base existante.
 - **Piège connu et corrigé** : `node-pg` renvoie les colonnes `BIGINT` (tous les `id`, et tout
-  `COUNT(*)`) comme des **chaînes**, pas des nombres — contrairement au driver mssql. Un
-  `pg.types.setTypeParser(20, parseInt)` global dans `backend/src/database/knex.ts` corrige ça,
-  mais si un nouveau bug de type "addition qui concatène au lieu d'additionner" apparaît, c'est
-  le premier suspect.
-- **Un seul exécuteur de migration Knex existe** (`npm run migrate:latest` dans `backend/`,
-  config `backend/knexfile.ts`, fichiers dans `db/knex_migrations/`). Il couvre la migration de
-  preuve `003_core_missing_tables.ts` et **`034_tenant_course_categories.ts`** (catégories de
-  cours par entreprise — elle exécute `db/migrations/034_tenant_course_categories.sql`, idempotent).
-  **À lancer avant chaque déploiement** : sans 034, `GET /courses/categories` renvoie 500, et le
-  backend le signale au démarrage (« Database schema is behind the code — missing migration(s) »,
-  voir `backend/src/database/schemaCheck.ts`). Le `down` de 003 refuse désormais de supprimer une
-  table non vide (avant, un `migrate:rollback` aurait effacé inscriptions, progression et
-  affectations) ; celui de 034 ne fait rien volontairement. Déjà appliqué sur la base locale de
-  dev (2026-09-27). **Il ne recrée pas les 71 tables**. Pour
-  provisionner une base Postgres fraîche, il faut appliquer `db/bci_lms_schema_postgres.sql`
-  directement (`psql`), pas compter sur `npm run migrate:latest`. Par ailleurs le script racine
-  `npm run db:migrate` (dans `package.json` à la racine) appelle `cd backend && npm run migrate`
-  — un script qui **n'existe pas** dans `backend/package.json` (qui a `migrate:latest`, pas
-  `migrate`) ; ce raccourci racine est cassé, ne pas s'y fier.
-- Les 11 fichiers `db/migrations/*.sql` (SQL Server, appliqués manuellement via
-  `sqlcmd -S localhost -d db_eformation -E -i <file>`) restent la seule trace de comment le
-  schéma SQL Server est arrivé à son état actuel. Ils ne sont **pas** rejoués par le pipeline
-  Postgres — après en avoir appliqué un nouveau côté SQL Server, régénérer les deux fichiers
-  `.sql` committés (commande ci-dessus) puis appliquer manuellement l'équivalent à la base
-  Postgres live (voir `db/scripts/apply_new_tables_to_postgres.js` pour le pattern).
+  `COUNT(*)`) comme des **chaînes**. Un `pg.types.setTypeParser(20, parseInt)` global dans
+  `backend/src/database/knex.ts` corrige ça ; si un bug de type « addition qui concatène »
+  apparaît, c'est le premier suspect.
+- **Exécuteur de migration Knex** : `npm run migrate:latest` dans `backend/` (config
+  `backend/knexfile.ts`, fichiers dans `db/knex_migrations/`). Il couvre `003` et `034`→`050`
+  (celles-ci exécutent le `.sql` correspondant de `db/migrations/`, idempotent). **À lancer
+  avant chaque déploiement** ; le backend signale au démarrage un schéma en retard
+  (`backend/src/database/schemaCheck.ts`). Il ne recrée pas toutes les tables : pour une base
+  fraîche, appliquer d'abord `db/bci_lms_schema_postgres.sql`.
 
 ## Dérive de schéma (résolue le 2026-08-10)
 
@@ -123,7 +87,7 @@ Deux catégories étaient documentées ici, toutes deux corrigées :
 1. **Colonnes/tables qui existaient réellement dans la base mais dans aucun fichier `.sql`
    committé** (`courses.category`/`level`/`duration`, `badges.badge_type`, etc.) — resynchronisé :
    `db/bci_lms_schema_sqlserver.sql` a désormais son propre générateur
-   (`db/scripts/gen_mssql_schema.js`, même principe que `gen_pg_schema.js`) et les deux fichiers
+   (générateur depuis retiré) et les deux fichiers
    schéma sont maintenant réellement à jour avec la base live (71 tables chacun, vérifié appliqué
    proprement à la fois en no-op sur la base existante et from-scratch sur une base vide).
 
@@ -131,7 +95,7 @@ Deux catégories étaient documentées ici, toutes deux corrigées :
    `ai_usage_logs`, `scheduled_reports`, `blog_categories`/`blog_tags`/`blog_post_tags`/
    `blog_comments` (+ 5 colonnes manquantes sur `blog_posts`), `push_subscriptions`,
    `user_devices`, `user_profiles`, `search_history`, `webhooks`/`webhook_deliveries` : créées via
-   `db/migrations/011_missing_tables_and_blog_columns.sql` (SQL Server) puis répliquées sur la
+   une ancienne migration (aujourd'hui retirée) puis répliquées sur la
    base Postgres live via `db/scripts/apply_new_tables_to_postgres.js`. `awarded_badges` était un
    cas à part : pas une table manquante mais du code mort référençant un ancien nom — remplacé par
    le vrai nom `user_badges` dans `analytics.routes.ts`/`report.routes.ts` (+ 3 bugs de nom de

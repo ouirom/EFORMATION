@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Award, BookOpen, Info, LayoutDashboard, MessageSquare, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Award, Bell, BookOpen, Info, LayoutDashboard, MessageSquare, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -15,9 +15,10 @@ const DEFAULT_CUSTOM_SIDEBAR_COLOR = '#0F172A'
 
 /**
  * Miniature of the staff interface (side menu with logo, 4 items, user chip; a
- * top bar and a content area). `sidebar` null = the default look, drawn with the
- * theme tokens so it follows light/dark mode like the real menu. The --sb-*
- * variables are scoped to the preview, so it never changes the admin's own menu.
+ * top bar and a content area) and of the /login page (brand panel + form).
+ * `sidebar` null = the default look, drawn with the theme tokens so it follows
+ * light/dark mode like the real menu. The --sb-* variables are scoped to the
+ * preview, so it never changes the admin's own menu.
  */
 export function SidebarColorPreview({ sidebar, primary }: { sidebar: string | null; primary: string }) {
   const { t } = useTranslation('admin')
@@ -33,68 +34,99 @@ export function SidebarColorPreview({ sidebar, primary }: { sidebar: string | nu
 
   return (
     <div
-      className="flex h-44 overflow-hidden rounded-lg border bg-background text-foreground"
+      className="space-y-2"
       style={custom ? (sidebarThemeVars(custom, primaryColor) as CSSProperties) : undefined}
       aria-label={t(`${k}.previewTitle`)}
       data-testid="sidebar-color-preview"
     >
-      <div
-        className={cn(
-          'flex w-36 shrink-0 flex-col border-r',
-          custom
-            ? 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
-            : 'bg-card text-card-foreground'
-        )}
-      >
-        <div className={cn('flex items-center gap-1.5 border-b p-2', custom && 'border-[color:var(--sb-border)]')}>
-          <span
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-bold"
-            style={{ backgroundColor: primaryColor, color: '#FFFFFF' }}
-          >
-            E
-          </span>
-          <span className="truncate text-xs font-bold">E-Formation</span>
-        </div>
-        <div className="flex flex-1 flex-col gap-0.5 p-1.5">
-          {items.map(({ icon: Icon, label }, index) => (
+      <div className="flex h-44 overflow-hidden rounded-lg border bg-background text-foreground">
+        <div
+          className={cn(
+            'flex w-36 shrink-0 flex-col border-r',
+            custom
+              ? 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
+              : 'bg-card text-card-foreground'
+          )}
+        >
+          <div className={cn('flex items-center gap-1.5 border-b p-2', custom && 'border-[color:var(--sb-border)]')}>
             <span
-              key={label}
-              className={cn(
-                navItem,
-                index === 0 && custom && 'bg-[color:var(--sb-active-bg)] font-medium text-[color:var(--sb-active-fg)]'
-              )}
-              // Default look: the real menu's bg-primary/10 text-primary.
-              style={index === 0 && !custom ? { backgroundColor: `${primaryColor}1A`, color: primaryColor } : undefined}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-bold"
+              style={{ backgroundColor: primaryColor, color: '#FFFFFF' }}
             >
-              <Icon className="h-3 w-3 shrink-0" />
-              <span className="truncate">{label}</span>
+              E
             </span>
-          ))}
+            <span className="truncate text-xs font-bold">E-Formation</span>
+          </div>
+          <div className="flex flex-1 flex-col gap-0.5 p-1.5">
+            {items.map(({ icon: Icon, label }, index) => (
+              <span
+                key={label}
+                className={cn(
+                  navItem,
+                  index === 0 && custom && 'bg-[color:var(--sb-active-bg)] font-medium text-[color:var(--sb-active-fg)]'
+                )}
+                // Default look: the real menu's bg-primary/10 text-primary.
+                style={index === 0 && !custom ? { backgroundColor: `${primaryColor}1A`, color: primaryColor } : undefined}
+              >
+                <Icon className="h-3 w-3 shrink-0" />
+                <span className="truncate">{label}</span>
+              </span>
+            ))}
+          </div>
+          <div className={cn('flex items-center gap-1.5 border-t p-2', custom && 'border-[color:var(--sb-border)]')}>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-muted-foreground">
+              MD
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[10px] font-medium">{t(`${k}.previewUser`)}</span>
+              <span className={cn('block truncate text-[9px]', custom ? 'text-[color:var(--sb-muted)]' : 'text-muted-foreground')}>
+                {t(`${k}.previewRole`)}
+              </span>
+            </span>
+          </div>
         </div>
-        <div className={cn('flex items-center gap-1.5 border-t p-2', custom && 'border-[color:var(--sb-border)]')}>
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-muted-foreground">
-            MD
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[10px] font-medium">{t(`${k}.previewUser`)}</span>
-            <span className={cn('block truncate text-[9px]', custom ? 'text-[color:var(--sb-muted)]' : 'text-muted-foreground')}>
-              {t(`${k}.previewRole`)}
-            </span>
-          </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            className={cn(
+              'flex h-6 items-center gap-2 border-b px-2',
+              custom && 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
+            )}
+            data-testid="sidebar-color-preview-topbar"
+          >
+            {/* The search field keeps its own background, like the real top bar. */}
+            <span className="h-3.5 w-20 rounded border bg-background" />
+            <Bell className="ml-auto h-3 w-3" />
+            <span className="h-3 w-3 rounded-full bg-muted" />
+          </div>
+          <div className="flex flex-1 flex-col gap-2 p-3">
+            <span className="h-3 w-24 rounded bg-muted" />
+            <div className="grid grid-cols-2 gap-2">
+              <span className="h-10 rounded border bg-card" />
+              <span className="h-10 rounded border bg-card" />
+            </div>
+            <span className="h-5 w-16 rounded" style={{ backgroundColor: primaryColor }} />
+          </div>
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-6 items-center gap-2 border-b px-2">
-          <span className="h-2.5 w-20 rounded bg-muted" />
-          <span className="ml-auto h-3 w-3 rounded-full bg-muted" />
+      {/* Login page: brand panel in the color (default: light panel), logo on its white card. */}
+      <div className="flex h-20 overflow-hidden rounded-lg border bg-background" data-testid="sidebar-color-preview-login">
+        <div
+          className={cn(
+            'flex w-1/2 flex-col justify-between border-r p-2',
+            custom
+              ? 'border-[color:var(--sb-border)] bg-[color:var(--sb-bg)] text-[color:var(--sb-fg)]'
+              : 'bg-gradient-to-br from-white via-slate-50 to-slate-100 text-slate-900'
+          )}
+        >
+          <span className="flex h-5 w-10 items-center justify-center rounded bg-white shadow-sm ring-1 ring-slate-200/80">
+            <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: primaryColor }} />
+          </span>
+          <span className="truncate text-[10px] font-semibold">{t(`${k}.previewLogin`)}</span>
         </div>
-        <div className="flex flex-1 flex-col gap-2 p-3">
-          <span className="h-3 w-24 rounded bg-muted" />
-          <div className="grid grid-cols-2 gap-2">
-            <span className="h-10 rounded border bg-card" />
-            <span className="h-10 rounded border bg-card" />
-          </div>
-          <span className="h-5 w-16 rounded" style={{ backgroundColor: primaryColor }} />
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 p-2">
+          <span className="h-2 w-16 rounded bg-muted" />
+          <span className="h-2 w-16 rounded bg-muted" />
+          <span className="h-3 w-16 rounded" style={{ backgroundColor: primaryColor }} />
         </div>
       </div>
     </div>
@@ -135,7 +167,7 @@ export function SidebarContrastWarnings({ sidebar, primary }: { sidebar: string 
   )
 }
 
-/** "Menu latéral" block of the organization edit dialog. `value` '' = default look. */
+/** "Couleur du menu et des panneaux" block (side menu, top bar, login panel) of the organization edit dialog. `value` '' = default look. */
 export function SidebarColorFields({
   value,
   primary,

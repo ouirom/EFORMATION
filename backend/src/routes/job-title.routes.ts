@@ -3,7 +3,7 @@ import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
-import { IS_PG } from '../database/db-helpers';
+
 
 const router = Router();
 
@@ -54,9 +54,7 @@ router.post(
       }
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO job_titles (tenant_id, label) VALUES (@tenantId, @label) RETURNING id`
-          : `INSERT INTO job_titles (tenant_id, label) OUTPUT INSERTED.id VALUES (@tenantId, @label)`,
+        `INSERT INTO job_titles (tenant_id, label) VALUES (@tenantId, @label) RETURNING id`,
         { tenantId, label: req.body.label }
       );
 

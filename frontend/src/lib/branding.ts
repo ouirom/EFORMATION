@@ -11,6 +11,8 @@ export interface Branding {
   /** Partner theme of the external portal (#RRGGBB, defaults applied by the server). */
   externalAccentColor?: string
   externalSurfaceColor?: string
+  /** Staff "menu and panels" color (#RRGGBB), null = default look. Colors the /login brand panel. */
+  sidebarColor?: string | null
 }
 
 /** The organization's name, logo and colors (Administration > Organisation > Personnalisation), public. */

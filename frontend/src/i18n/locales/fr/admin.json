@@ -1341,11 +1341,11 @@
       "primaryButton": "Bouton principal",
       "secondaryButton": "Bouton secondaire",
       "sidebar": {
-        "title": "Menu latéral",
-        "description": "Couleur du menu latéral de l'interface (collaborateurs, formateurs, administrateurs). Les intervenants externes gardent les couleurs de leur espace.",
+        "title": "Couleur du menu et des panneaux",
+        "description": "Couleur du menu latéral, de la barre du haut et du panneau de la page de connexion de l'interface (collaborateurs, formateurs, administrateurs). Le logo reste sur sa carte blanche et le contenu des pages ne change pas. Les intervenants externes gardent les couleurs de leur espace.",
         "modeDefault": "Couleur par défaut (suit le thème clair/sombre)",
         "modeCustom": "Couleur personnalisée",
-        "color": "Couleur du menu",
+        "color": "Couleur du menu et des panneaux",
         "swatches": "Couleurs rapides",
         "swatchNavy": "Bleu nuit",
         "swatchPrimary": "Couleur principale",
@@ -1356,13 +1356,14 @@
         "textWarning": "Lisibilité insuffisante : le texte du menu a un contraste de {{ratio}}:1 (minimum recommandé 4,5:1).",
         "activeWarning": "L'élément actif se distingue mal : contraste de {{ratio}}:1 (minimum recommandé 3:1).",
         "activeFallback": "La couleur principale est trop proche de celle du menu : l'élément actif sera mis en évidence par une surbrillance neutre.",
-        "previewTitle": "Aperçu du menu latéral",
+        "previewTitle": "Aperçu du menu, de la barre du haut et de la page de connexion",
         "previewNav1": "Tableau de bord",
         "previewNav2": "Mes formations",
         "previewNav3": "Certificats",
         "previewNav4": "Messages",
         "previewUser": "Marie Dupont",
-        "previewRole": "Collaboratrice"
+        "previewRole": "Collaboratrice",
+        "previewLogin": "Page de connexion"
       },
       "externalTheme": {
         "title": "Espace intervenants externes",
@@ -2365,5 +2366,18 @@
       "endingSoon_one": "{{count}} accès arrive à échéance",
       "endingSoon_other": "{{count}} accès arrivent à échéance"
     }
+  },
+  "cover": {
+    "upload": "Choisir une image",
+    "change": "Changer l'image",
+    "remove": "Retirer l'image",
+    "hint": "JPG, PNG ou WebP — 5 Mo max. Sans image, une couverture est choisie automatiquement dans le contenu.",
+    "questionHint": "JPG, PNG ou WebP — 5 Mo max. Facultatif.",
+    "uploadError": "Échec de l'envoi de l'image",
+    "auto": "Couverture automatique à partir du contenu",
+    "courseLabel": "Image de couverture",
+    "lessonLabel": "Image de couverture de la leçon",
+    "quizLabel": "Image de couverture du quiz",
+    "questionLabel": "Image de la question"
   }
 }

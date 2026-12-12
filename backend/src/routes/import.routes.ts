@@ -7,7 +7,7 @@ import { CourseService, ModuleService, LessonService } from '../services/course.
 import { CategoryService } from '../services/category.service';
 import { BadRequestError } from '../middleware/error.middleware';
 import { parseSpreadsheet, buildXlsxTemplate } from '../utils/xlsx';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { TenantSettingsService } from '../services/tenant-settings.service';
 
 const router = Router();
@@ -128,9 +128,7 @@ router.post('/organization', authenticate, authorize('admin'), upload.single('fi
             enterpriseId = existing[0].id;
           } else {
             const inserted = await DatabaseService.query<{ id: number }>(
-              IS_PG
-                ? `INSERT INTO enterprises (tenant_id, name, code) VALUES (@tenantId, @name, @code) RETURNING id`
-                : `INSERT INTO enterprises (tenant_id, name, code) OUTPUT INSERTED.id VALUES (@tenantId, @name, @code)`,
+              `INSERT INTO enterprises (tenant_id, name, code) VALUES (@tenantId, @name, @code) RETURNING id`,
               { tenantId, name: enterpriseName, code: enterpriseCode }
             );
             enterpriseId = inserted[0].id;
@@ -154,9 +152,7 @@ router.post('/organization', authenticate, authorize('admin'), upload.single('fi
               subsidiaryId = existing[0].id;
             } else {
               const inserted = await DatabaseService.query<{ id: number }>(
-                IS_PG
-                  ? `INSERT INTO subsidiaries (tenant_id, enterprise_id, name, code) VALUES (@tenantId, @enterpriseId, @name, @code) RETURNING id`
-                  : `INSERT INTO subsidiaries (tenant_id, enterprise_id, name, code) OUTPUT INSERTED.id VALUES (@tenantId, @enterpriseId, @name, @code)`,
+                `INSERT INTO subsidiaries (tenant_id, enterprise_id, name, code) VALUES (@tenantId, @enterpriseId, @name, @code) RETURNING id`,
                 { tenantId, enterpriseId, name: subsidiaryName, code: subsidiaryCode }
               );
               subsidiaryId = inserted[0].id;
@@ -192,9 +188,7 @@ router.post('/organization', authenticate, authorize('admin'), upload.single('fi
             directionId = existing[0].id;
           } else {
             const inserted = await DatabaseService.query<{ id: number }>(
-              IS_PG
-                ? `INSERT INTO directions (tenant_id, enterprise_id, subsidiary_id, name, code) VALUES (@tenantId, @enterpriseId, @subsidiaryId, @name, @code) RETURNING id`
-                : `INSERT INTO directions (tenant_id, enterprise_id, subsidiary_id, name, code) OUTPUT INSERTED.id VALUES (@tenantId, @enterpriseId, @subsidiaryId, @name, @code)`,
+              `INSERT INTO directions (tenant_id, enterprise_id, subsidiary_id, name, code) VALUES (@tenantId, @enterpriseId, @subsidiaryId, @name, @code) RETURNING id`,
               { tenantId, enterpriseId, subsidiaryId, name: directionName, code: directionCode }
             );
             directionId = inserted[0].id;
@@ -610,11 +604,8 @@ router.post('/quizzes', authenticate, authorize('admin', 'director', 'manager'),
             const passingScore = row.passingScore ? parseInt(row.passingScore, 10) : defaults.quizDefaultPassingScore;
             const maxAttempts = defaults.quizDefaultMaxAttempts > 0 ? defaults.quizDefaultMaxAttempts : null;
             const inserted = await DatabaseService.query<{ id: number }>(
-              IS_PG
-                ? `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts)
-                   VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts) RETURNING id`
-                : `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts)
-                   OUTPUT INSERTED.id VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts)`,
+              `INSERT INTO quizzes (tenant_id, lesson_id, title, passing_score, max_attempts)
+                   VALUES (@tenantId, @lessonId, @title, @passingScore, @maxAttempts) RETURNING id`,
               { tenantId, lessonId, title: quizTitle, passingScore, maxAttempts }
             );
             quizId = inserted[0].id;
@@ -629,11 +620,8 @@ router.post('/quizzes', authenticate, authorize('admin', 'director', 'manager'),
         const points = row.questionPoints ? parseInt(row.questionPoints, 10) : 1;
 
         const insertedQuestion = await DatabaseService.query<{ id: number }>(
-          IS_PG
-            ? `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position, points)
-               VALUES (@tenantId, @quizId, @type, @prompt, @position, @points) RETURNING id`
-            : `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position, points)
-               OUTPUT INSERTED.id VALUES (@tenantId, @quizId, @type, @prompt, @position, @points)`,
+          `INSERT INTO questions (tenant_id, quiz_id, type, prompt, position, points)
+               VALUES (@tenantId, @quizId, @type, @prompt, @position, @points) RETURNING id`,
           { tenantId, quizId, type: questionType, prompt: questionPrompt, position: maxPos[0].max_pos + 1, points }
         );
         const questionId = insertedQuestion[0].id;

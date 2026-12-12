@@ -4,7 +4,7 @@ import webPush from 'web-push';
 import admin from 'firebase-admin';
 import { config } from '../config';
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { logger } from '../utils/logger';
 import { TenantSettingsService } from './tenant-settings.service';
 
@@ -115,13 +115,9 @@ export class NotificationService {
 
     // Create notification record
     const result = await DatabaseService.query<{ id: number }>(
-      IS_PG
-        ? `INSERT INTO notifications (tenant_id, user_id, channel, subject, body, action_url, metadata)
+      `INSERT INTO notifications (tenant_id, user_id, channel, subject, body, action_url, metadata)
            VALUES (@tenantId, @userId, @channel, @subject, @body, @actionUrl, @metadata)
-           RETURNING id`
-        : `INSERT INTO notifications (tenant_id, user_id, channel, subject, body, action_url, metadata)
-           OUTPUT INSERTED.id
-           VALUES (@tenantId, @userId, @channel, @subject, @body, @actionUrl, @metadata)`,
+           RETURNING id`,
       {
         tenantId,
         userId,
@@ -481,7 +477,7 @@ export class NotificationService {
       : null;
     const logoHtml = logoSrc
       ? `<img src="${logoSrc}" alt="${branding.name}" style="height:44px;max-width:200px;object-fit:contain;">`
-      : `<div style="display:inline-block;width:44px;height:44px;line-height:44px;border-radius:10px;background:rgba(255,255,255,0.18);color:#ffffff;font-size:22px;font-weight:bold;text-align:center;font-family:Arial,sans-serif;">${initial}</div>`;
+      : `<div style="display:inline-block;width:44px;height:44px;line-height:44px;border-radius:10px;background:rgba(255,255,255,0.18);color:#ffffff;font-size:22px;font-weight:bold;text-align:center;font-family:'Segoe UI',Arial,sans-serif;">${initial}</div>`;
 
     return `
 <!DOCTYPE html>

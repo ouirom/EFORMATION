@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { DatabaseService } from './database.service';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { AuditService } from './audit.service';
 import { NotificationService } from './notification.service';
 import { TenantSettingsService } from './tenant-settings.service';
@@ -615,9 +615,7 @@ export class ExternalParticipantService {
     let inserted: { id: number }[];
     try {
       inserted = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO users (${columns}) VALUES (${values}) RETURNING id`
-          : `INSERT INTO users (${columns}) OUTPUT INSERTED.id VALUES (${values})`,
+        `INSERT INTO users (${columns}) VALUES (${values}) RETURNING id`,
         {
           ...end.params,
           tenantId: scope.tenantId,

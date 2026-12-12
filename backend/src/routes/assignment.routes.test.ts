@@ -99,7 +99,7 @@ describe('POST /assignments -- lesson scoping', () => {
     expect(response.body.data).toHaveLength(0); // treated as a duplicate, nothing created
 
     const dupCall = mockedQuery.mock.calls.find(([q]: [string]) => q.startsWith('SELECT id FROM course_assignments'));
-    expect(dupCall[0]).toContain('lesson_id = @lessonId OR (lesson_id IS NULL AND @lessonId IS NULL)');
+    expect(dupCall[0]).toContain('lesson_id = @lessonId OR (lesson_id IS NULL AND @lessonId::bigint IS NULL)');
     expect(dupCall[1].lessonId).toBe(12);
   });
 });

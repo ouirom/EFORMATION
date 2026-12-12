@@ -5,7 +5,7 @@ import { DatabaseService } from '../services/database.service';
 import { TeamService } from '../services/team.service';
 import { TeamReportService } from '../services/team-report.service';
 import { BadRequestError } from '../middleware/error.middleware';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { teamAssignmentClause } from '../utils/teamAssignment';
 import { staffUserIdSql, staffUserSql } from '../utils/population';
@@ -342,7 +342,7 @@ router.get('/leaderboard', authenticate, asyncHandler(async (req: AuthRequest, r
          ORDER BY xp DESC`;
 
   const rows = await DatabaseService.query<any>(
-    IS_PG ? `SELECT ${body} LIMIT @limit` : `SELECT TOP (@limit) ${body}`,
+    `SELECT ${body} LIMIT @limit`,
     params
   );
 
@@ -547,18 +547,12 @@ router.get('/dashboard', authenticate, authorize('admin', 'director', 'manager')
     ),
     // Recent activity
     DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT action, COUNT(*) as count
+      `SELECT action, COUNT(*) as count
            FROM audit_logs
            WHERE tenant_id = @tenantId AND created_at >= @startDate
            GROUP BY action
            ORDER BY count DESC
-           LIMIT 10`
-        : `SELECT TOP 10 action, COUNT(*) as count
-           FROM audit_logs
-           WHERE tenant_id = @tenantId AND created_at >= @startDate
-           GROUP BY action
-           ORDER BY count DESC`,
+           LIMIT 10`,
       { tenantId, startDate }
     ),
     // Daily logins over the selected period, for the activity chart.
@@ -704,20 +698,13 @@ router.get('/users', authenticate, authorize('admin', 'director'), asyncHandler(
 
   // Most active users
   const mostActiveUsers = await DatabaseService.query<any>(
-    IS_PG
-      ? `SELECT u.id, u.display_name, u.email, COUNT(al.id) as activity_count
+    `SELECT u.id, u.display_name, u.email, COUNT(al.id) as activity_count
          FROM users u
          LEFT JOIN audit_logs al ON u.id = al.user_id AND al.created_at >= ${db.dateAdd('day', '-30', db.now())}
          WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name, u.email
          ORDER BY activity_count DESC
-         LIMIT 10`
-      : `SELECT TOP 10 u.id, u.display_name, u.email, COUNT(al.id) as activity_count
-         FROM users u
-         LEFT JOIN audit_logs al ON u.id = al.user_id AND al.created_at >= ${db.dateAdd('day', '-30', db.now())}
-         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
-         GROUP BY u.id, u.display_name, u.email
-         ORDER BY activity_count DESC`,
+         LIMIT 10`,
     { tenantId }
   );
 
@@ -968,20 +955,13 @@ router.get('/badges', authenticate, authorize('admin', 'director'), asyncHandler
 
   // Top badge earners
   const topEarners = await DatabaseService.query<any>(
-    IS_PG
-      ? `SELECT u.id, u.display_name, COUNT(ab.id) as badge_count
+    `SELECT u.id, u.display_name, COUNT(ab.id) as badge_count
          FROM users u
          JOIN user_badges ab ON u.id = ab.user_id
          WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
          GROUP BY u.id, u.display_name
          ORDER BY badge_count DESC
-         LIMIT 10`
-      : `SELECT TOP 10 u.id, u.display_name, COUNT(ab.id) as badge_count
-         FROM users u
-         JOIN user_badges ab ON u.id = ab.user_id
-         WHERE u.tenant_id = @tenantId AND ${staffUserSql('u')}
-         GROUP BY u.id, u.display_name
-         ORDER BY badge_count DESC`,
+         LIMIT 10`,
     { tenantId }
   );
 
@@ -1034,16 +1014,11 @@ router.get('/user/:userId', authenticate, asyncHandler(async (req: AuthRequest, 
     ),
     // Recent activity
     DatabaseService.query<any>(
-      IS_PG
-        ? `SELECT action, entity, entity_id, created_at
+      `SELECT action, entity, entity_id, created_at
            FROM audit_logs
            WHERE user_id = @userId
            ORDER BY created_at DESC
-           LIMIT 20`
-        : `SELECT TOP 20 action, entity, entity_id, created_at
-           FROM audit_logs
-           WHERE user_id = @userId
-           ORDER BY created_at DESC`,
+           LIMIT 20`,
       { userId }
     ),
   ]);

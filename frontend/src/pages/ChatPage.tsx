@@ -572,7 +572,7 @@ function ChatArea({
       {/* Input */}
       <div className="p-4 border-t bg-card">
         {replyingTo && (
-          <div className="flex items-start justify-between gap-2 mb-2 px-3 py-2 rounded-lg bg-muted border-l-2 border-primary">
+          <div className="flex items-start justify-between gap-2 mb-2 px-3 py-2 rounded-lg bg-muted">
             <div className="min-w-0">
               <p className="text-xs font-medium text-primary">
                 {t('replyingTo', { name: replyingTo.senderName })}
@@ -722,7 +722,7 @@ function MessageBubble({
           <button
             type="button"
             onClick={onReplyPreviewClick}
-            className={`block w-full text-left mb-1 pl-2 border-l-2 rounded-sm ${
+            className={`block w-full text-left mb-1 pl-2 border-l-2 ${
               isOwn ? 'border-primary-foreground/40' : 'border-primary/50'
             }`}
           >

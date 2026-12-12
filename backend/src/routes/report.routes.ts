@@ -17,7 +17,7 @@ import {
   text,
 } from '../utils/reportFormatting';
 import { BadRequestError } from '../middleware/error.middleware';
-import { db, IS_PG } from '../database/db-helpers';
+import { db } from '../database/db-helpers';
 import { staffUserIdSql, staffUserSql } from '../utils/population';
 import { accessExpiredSql } from '../utils/accessExpiry';
 import { ExternalScope, externalScopeFor } from '../services/external-participant.service';
@@ -200,13 +200,9 @@ router.post(
       const { reportType, frequency, format, recipients, filters } = req.body;
 
       const result = await DatabaseService.query<{ id: number }>(
-        IS_PG
-          ? `INSERT INTO scheduled_reports (tenant_id, report_type, frequency, format, recipients, filters, created_by)
+        `INSERT INTO scheduled_reports (tenant_id, report_type, frequency, format, recipients, filters, created_by)
              VALUES (@tenantId, @reportType, @frequency, @format, @recipients, @filters, @createdBy)
-             RETURNING id`
-          : `INSERT INTO scheduled_reports (tenant_id, report_type, frequency, format, recipients, filters, created_by)
-             OUTPUT INSERTED.id
-             VALUES (@tenantId, @reportType, @frequency, @format, @recipients, @filters, @createdBy)`,
+             RETURNING id`,
         {
           tenantId: req.user!.tenantId,
           reportType,
@@ -377,20 +373,13 @@ export async function generateReportData(
     // Period: date of the action.
     case 'activity_log':
       return DatabaseService.query<any>(
-        IS_PG
-          ? `SELECT al.created_at, al.action, al.entity, al.entity_id,
+        `SELECT al.created_at, al.action, al.entity, al.entity_id,
                     u.display_name as user_name
              FROM audit_logs al
              LEFT JOIN users u ON al.user_id = u.id
              WHERE al.tenant_id = @tenantId ${dateFilter('al.created_at')}
              ORDER BY al.created_at DESC
-             LIMIT 1000`
-          : `SELECT TOP 1000 al.created_at, al.action, al.entity, al.entity_id,
-                    u.display_name as user_name
-             FROM audit_logs al
-             LEFT JOIN users u ON al.user_id = u.id
-             WHERE al.tenant_id = @tenantId ${dateFilter('al.created_at')}
-             ORDER BY al.created_at DESC`,
+             LIMIT 1000`,
         { tenantId, startDate, endDate }
       );
 

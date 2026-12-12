@@ -1341,11 +1341,11 @@
       "primaryButton": "Primary button",
       "secondaryButton": "Secondary button",
       "sidebar": {
-        "title": "Side menu",
-        "description": "Color of the side menu of the interface (employees, trainers, administrators). External participants keep the colors of their own space.",
+        "title": "Menu and panel color",
+        "description": "Color of the side menu, the top bar and the sign-in page panel of the interface (employees, trainers, administrators). The logo stays on its white card and page content is unchanged. External participants keep the colors of their own space.",
         "modeDefault": "Default color (follows the light/dark theme)",
         "modeCustom": "Custom color",
-        "color": "Menu color",
+        "color": "Menu and panel color",
         "swatches": "Quick colors",
         "swatchNavy": "Navy",
         "swatchPrimary": "Primary color",
@@ -1356,13 +1356,14 @@
         "textWarning": "Poor readability: the menu text has a contrast of {{ratio}}:1 (recommended minimum 4.5:1).",
         "activeWarning": "The active item hardly stands out: contrast of {{ratio}}:1 (recommended minimum 3:1).",
         "activeFallback": "The primary color is too close to the menu color: the active item will use a neutral highlight instead.",
-        "previewTitle": "Side menu preview",
+        "previewTitle": "Preview of the menu, top bar and sign-in page",
         "previewNav1": "Dashboard",
         "previewNav2": "My courses",
         "previewNav3": "Certificates",
         "previewNav4": "Messages",
         "previewUser": "Jane Smith",
-        "previewRole": "Employee"
+        "previewRole": "Employee",
+        "previewLogin": "Sign-in page"
       },
       "externalTheme": {
         "title": "External participants space",
@@ -2365,5 +2366,18 @@
       "endingSoon_one": "{{count}} access ending soon",
       "endingSoon_other": "{{count}} accesses ending soon"
     }
+  },
+  "cover": {
+    "upload": "Choose an image",
+    "change": "Change image",
+    "remove": "Remove image",
+    "hint": "JPG, PNG or WebP — 5 MB max. Without an image, a cover is picked automatically from the content.",
+    "questionHint": "JPG, PNG or WebP — 5 MB max. Optional.",
+    "uploadError": "Failed to upload the image",
+    "auto": "Automatic cover from the content",
+    "courseLabel": "Cover image",
+    "lessonLabel": "Lesson cover image",
+    "quizLabel": "Quiz cover image",
+    "questionLabel": "Question image"
   }
 }

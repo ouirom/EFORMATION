@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { ContentService } from '../services/course.service';
+import { CoverService } from '../services/cover.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError } from '../middleware/error.middleware';
 import { DatabaseService } from '../services/database.service';
@@ -110,6 +111,8 @@ router.post(
         url: req.body.url,
         position,
       });
+      // Covers are derived from contents; refresh never throws, so content creation can't fail on it.
+      await CoverService.refreshCoversForLesson(req.user!.tenantId, Number(req.body.lessonId));
 
       res.status(201).json({ success: true, data: content });
     } catch (error) {
@@ -149,6 +152,8 @@ router.put(
           position: req.body.position,
         }
       );
+      // The update reads the raw row back, so the lesson id is the snake_case column.
+      await CoverService.refreshCoversForLesson(req.user!.tenantId, Number((content as unknown as { lesson_id: number }).lesson_id));
 
       res.json({ success: true, data: content });
     } catch (error) {
@@ -168,7 +173,10 @@ router.delete(
   async (req: AuthRequest, res, next) => {
     try {
       const contentId = parseInt(req.params.id, 10);
-      await ContentService.delete(req.user!.tenantId, contentId);
+      const lessonId = await ContentService.delete(req.user!.tenantId, contentId);
+      if (lessonId !== null) {
+        await CoverService.refreshCoversForLesson(req.user!.tenantId, lessonId);
+      }
       res.json({ success: true, message: 'Content deleted successfully' });
     } catch (error) {
       next(error);

@@ -12,7 +12,6 @@ const envSchema = z
   .object({
     NODE_ENV: z.string().optional(),
     PORT: z.string().regex(/^\d+$/, 'PORT must be numeric').optional(),
-    DB_CLIENT: z.enum(['pg', 'mssql']).optional(),
     DB_HOST: z.string().min(1).optional(),
     DB_NAME: z.string().min(1).optional(),
     DB_USER: z.string().optional(),
@@ -21,11 +20,8 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.string().min(1, 'JWT_REFRESH_SECRET is required'),
   })
   .superRefine((env, ctx) => {
-    // Only the 'pg' path needs SQL-login credentials -- 'mssql' Windows-Auth
-    // deliberately ignores DB_USER/DB_PASSWORD (see config/index.ts).
-    const client = env.DB_CLIENT ?? 'pg';
-    if (client === 'pg' && !env.DB_USER) {
-      ctx.addIssue({ code: 'custom', path: ['DB_USER'], message: 'DB_USER is required when DB_CLIENT=pg' });
+    if (!env.DB_USER) {
+      ctx.addIssue({ code: 'custom', path: ['DB_USER'], message: 'DB_USER is required' });
     }
   });
 
