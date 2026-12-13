@@ -7,7 +7,7 @@ import { AuditService } from './audit.service';
 import { NotificationService } from './notification.service';
 import { PendingNotificationService } from './pending-notification.service';
 import { TenantSettingsService, isEmailDomainAllowed, passwordPolicyViolation } from './tenant-settings.service';
-import { User, SSOIdentity, SSOProvider } from '../types';
+import { User, SSOProvider } from '../types';
 import { logger } from '../utils/logger';
 import { SessionService, AuthMethod, SessionContext } from './session.service';
 import { TwoFactorService, TwoFactorChallenge, twoFactorApplies } from './two-factor.service';

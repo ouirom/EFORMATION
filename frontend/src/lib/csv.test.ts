@@ -22,7 +22,7 @@ async function captureDownloadedCsv(trigger: () => void): Promise<string> {
       capturedBlob = obj as Blob;
       return 'blob:mock-url';
     });
-  vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => {});
+  vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => { });
 
   trigger();
 
@@ -35,11 +35,15 @@ describe('downloadCsv', () => {
   let clickSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => { });
+    vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('blob:mock');
+    vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => { });
+
   });
 
   afterEach(() => {
     clickSpy.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it('builds a header row from column labels and one row per record', async () => {
@@ -95,7 +99,7 @@ describe('downloadMultiSectionCsv', () => {
   let clickSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => { });
   });
 
   afterEach(() => {

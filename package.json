@@ -43,8 +43,14 @@
   "license": "PROPRIETARY",
   "author": "EFormation Team",
   "allowScripts": {
-    "esbuild@0.21.5": true,
-    "protobufjs@7.5.4": true,
-    "sharp@0.33.5": true
+    "sharp@0.33.5": true,
+    "protobufjs@7.6.6": true,
+    "esbuild@0.28.2": true,
+    "@firebase/util@1.10.0": true,
+    "@firebase/util@1.15.4": true
+  },
+  "overrides": {
+    "echarts": "^6.1.0",
+    "unzipper": "^0.12.5"
   }
 }

@@ -5,7 +5,6 @@ import { NotFoundError, ForbiddenError } from '../middleware/error.middleware';
 import { ROLE_HIERARCHY } from '../middleware/auth.middleware';
 import { teamAssignmentClause } from '../utils/teamAssignment';
 import { externalCourseCondition, externalEntityAssignmentClause, isExternalUser } from './external-catalog.service';
-import { logger } from '../utils/logger';
 import { CoverService } from './cover.service';
 
 interface CreateCourseDTO {

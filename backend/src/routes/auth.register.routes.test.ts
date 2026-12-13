@@ -287,7 +287,7 @@ describe('POST /auth/register/external', () => {
 });
 
 describe('POST /auth/register/external: the organization rules for externals', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { TenantSettingsService } = require('../services/tenant-settings.service');
   const valid = {
     email: 'consultant@cabinet.com',

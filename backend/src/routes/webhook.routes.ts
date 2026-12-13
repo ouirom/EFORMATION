@@ -404,7 +404,7 @@ router.post('/:id/deliveries/:deliveryId/retry', authenticate, authorize('admin'
  *       endpoint/project-level config -- not needed for this deployment today,
  *       where every tenant shares the one LiveKit Cloud project.
  */
-router.post('/livekit', async (req: any, res, next) => {
+router.post('/livekit', async (req: any, res) => {
   try {
     if (!config.livekit.apiKey || !config.livekit.apiSecret) {
       // Not configured -- nothing meaningful to verify against; ack so LiveKit stops retrying.

@@ -22,9 +22,6 @@ import { staffUserIdSql, staffUserSql } from '../utils/population';
 import { accessExpiredSql } from '../utils/accessExpiry';
 import { ExternalScope, externalScopeFor } from '../services/external-participant.service';
 import { externalEntityNameSql } from '../services/external-entity.service';
-import { config } from '../config';
-import fs from 'fs';
-import path from 'path';
 
 const router = Router();
 
@@ -251,7 +248,7 @@ export async function generateReportData(
   language: CategoryLanguage = 'fr',
   externalScope?: ExternalScope
 ): Promise<any> {
-  const { startDate, endDate: lastDay, courseId, userId, organizationId } = filters || {};
+  const { startDate, endDate: lastDay, courseId } = filters || {};
   // The end date is inclusive: a timestamp on that day must match, so compare with
   // "< the next day" instead of BETWEEN (which stopped at midnight and dropped the day).
   const endDate = lastDay ? shiftDayKey(String(lastDay).slice(0, 10), 1) : undefined;

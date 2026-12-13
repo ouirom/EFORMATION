@@ -36,3 +36,7 @@ frontend/playwright/.cache
 # Local Claude Code settings / worktrees
 .claude/settings.local.json
 .claude/worktrees/
+
+# Archives et copies locales
+/*.zip
+* copy*

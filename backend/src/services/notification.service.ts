@@ -32,7 +32,7 @@ interface NotificationResult {
 }
 
 interface ResolvedEmailConfig {
-  transporter: nodemailer.Transporter;
+  transporter: ReturnType<typeof nodemailer.createTransport>;
   from: string;
 }
 

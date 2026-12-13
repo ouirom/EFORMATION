@@ -160,12 +160,14 @@ describe('hexToHslTriplet', () => {
   });
 });
 
+
 describe('cn', () => {
   it('merges class names and dedupes conflicting Tailwind utilities', () => {
     expect(cn('px-2 py-1', 'px-4')).toBe('py-1 px-4');
   });
 
   it('drops falsy values', () => {
-    expect(cn('a', false && 'b', undefined, 'c')).toBe('a c');
+    const isActive = false;
+    expect(cn('a', isActive && 'b', undefined, 'c')).toBe('a c');
   });
 });
