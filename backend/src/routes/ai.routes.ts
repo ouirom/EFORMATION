@@ -203,7 +203,7 @@ router.get('/recommendations/courses', authenticate, async (req: AuthRequest, re
           userId: req.user!.id,
           recommendation: JSON.stringify(recommendations),
         }
-      ).catch(() => {/* Ignore logging errors */});
+      ).catch(() => {/* Ignore logging errors */ });
     }
 
     res.json({ success: true, data: recommendations });
@@ -370,12 +370,22 @@ router.get('/tutor/history', authenticate, async (req: AuthRequest, res, next) =
  */
 router.get('/insights/learning-patterns', authenticate, async (req: AuthRequest, res, next) => {
   try {
-    const userId = req.query.userId ? parseInt(req.query.userId as string) : req.user!.id;
+    const requestedId = req.query.userId
+      ? Number.parseInt(req.query.userId as string, 10)
+      : req.user!.id;
 
-    // Only admins can view other users' insights
-    if (userId !== req.user!.id && !['admin', 'director'].includes(req.user!.role)) {
-      userId === req.user!.id;
+    if (Number.isNaN(requestedId)) {
+      return res.status(400).json({ message: 'userId invalide' });
     }
+
+    // Only admins/directors can view other users' insights
+    const isSelf = requestedId === req.user!.id;
+    const isPrivileged = ['admin', 'director'].includes(req.user!.role);
+    if (!isSelf && !isPrivileged) {
+      return res.status(403).json({ message: 'Accès refusé' });
+    }
+
+    const userId = requestedId;
 
     // Get user's activity data
     const activityData = await DatabaseService.query<any>(

@@ -1,11 +1,10 @@
 import { Router } from 'express';
-import { body, validationResult } from 'express-validator';
 import multer from 'multer';
 import sharp from 'sharp';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
-import { authenticate, authorize, AuthRequest, UserPayload, ROLE_HIERARCHY, verifyAccessToken } from '../middleware/auth.middleware';
+import { authenticate, AuthRequest, UserPayload, ROLE_HIERARCHY, verifyAccessToken } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
 import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from '../middleware/error.middleware';
 import { config } from '../config';
@@ -15,13 +14,6 @@ import { parsePagination, buildPaginationMeta } from '../utils/pagination';
 import { issueStreamToken, resolveStreamToken } from '../utils/streamTokens';
 
 const router = Router();
-
-const validate = (req: any) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    throw BadRequestError('Validation error', 'VALIDATION_ERROR', errors.array());
-  }
-};
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -71,6 +63,25 @@ const upload = multer({
     }
   },
 });
+
+/**
+ * Résout le dossier de destination demandé par le client en un chemin sûr,
+ * strictement contenu dans config.uploadDir (anti path-traversal).
+ */
+export function resolveSafeFolder(requested: unknown, fallback: string): string {
+  if (requested === undefined || requested === null || requested === '') return fallback;
+  if (typeof requested !== 'string') throw BadRequestError('Invalid folder');
+  const normalized = requested.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!normalized || normalized.length > 100 || !/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(normalized)) {
+    throw BadRequestError('Invalid folder');
+  }
+  const root = path.resolve(config.uploadDir);
+  const resolved = path.resolve(root, normalized);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+    throw BadRequestError('Invalid folder');
+  }
+  return normalized;
+}
 
 /**
  * @route GET /api/v1/files
@@ -131,12 +142,12 @@ router.post('/upload', authenticate, upload.single('file'), async (req: AuthRequ
       throw BadRequestError('No file uploaded');
     }
 
-    const { folder, description } = req.body;
+    const { folder } = req.body;
     const file = req.file;
 
     // Determine final storage location
     const dateFolder = new Date().toISOString().slice(0, 7).replace('-', '/'); // YYYY/MM
-    const targetFolder = folder || dateFolder;
+    const targetFolder = resolveSafeFolder(folder, dateFolder);
     const targetDir = path.join(config.uploadDir, targetFolder);
     
     if (!fs.existsSync(targetDir)) {
@@ -144,7 +155,6 @@ router.post('/upload', authenticate, upload.single('file'), async (req: AuthRequ
     }
 
     let storageKey = `${targetFolder}/${file.filename}`;
-    let thumbnailKey: string | null = null;
 
     // Process images - create thumbnails and optimize
     if (file.mimetype.startsWith('image/')) {
@@ -164,7 +174,6 @@ router.post('/upload', authenticate, upload.single('file'), async (req: AuthRequ
         .toFile(path.join(targetDir, thumbnailName));
 
       storageKey = `${targetFolder}/${optimizedName}`;
-      thumbnailKey = `${targetFolder}/${thumbnailName}`;
 
       // Remove original temp file. Best-effort: on Windows this can transiently
       // EBUSY (AV/indexer still holding a handle right after sharp closes it) --
@@ -241,7 +250,7 @@ router.post('/upload-multiple', authenticate, upload.array('files', 10), async (
 
     for (const file of files) {
       const dateFolder = new Date().toISOString().slice(0, 7).replace('-', '/');
-      const targetFolder = folder || dateFolder;
+      const targetFolder = resolveSafeFolder(folder, dateFolder);
       const targetDir = path.join(config.uploadDir, targetFolder);
 
       if (!fs.existsSync(targetDir)) {
@@ -303,6 +312,28 @@ router.post('/upload-multiple', authenticate, upload.array('files', 10), async (
         }
       });
     }
+    next(error);
+  }
+});
+
+/**
+ * @route GET /api/v1/files/folders
+ * @desc Get list of folders
+ */
+router.get('/folders', authenticate, async (req: AuthRequest, res, next) => {
+  try {
+    // There's no dedicated folder column -- storage_key is "<folder>/<filename>"
+    // (see POST /upload), so the folder is the first path segment. Real,
+    // computed list rather than the unconditional [] this used to return.
+    const rows = await DatabaseService.query<{ folder: string }>(
+      `SELECT DISTINCT split_part(storage_key, '/', 1) as folder
+           FROM file_assets WHERE tenant_id = @tenantId
+           ORDER BY folder`,
+      { tenantId: req.user!.tenantId }
+    );
+
+    res.json({ success: true, data: rows.map((r) => r.folder).filter(Boolean) });
+  } catch (error) {
     next(error);
   }
 });
@@ -484,9 +515,24 @@ router.get('/:id/stream', async (req: AuthRequest, res, next) => {
     const disposition = canInline ? 'inline' : `attachment; filename="${encodeURIComponent(file.original_filename || file.filename)}"`;
 
     if (range) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+      let start = NaN;
+      let end = NaN;
+      if (match && (match[1] !== '' || match[2] !== '')) {
+        if (match[1] === '') {
+          // Suffix range: the last N bytes.
+          const suffix = parseInt(match[2], 10);
+          start = Math.max(fileSize - suffix, 0);
+          end = fileSize - 1;
+        } else {
+          start = parseInt(match[1], 10);
+          end = match[2] !== '' ? Math.min(parseInt(match[2], 10), fileSize - 1) : fileSize - 1;
+        }
+      }
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= fileSize) {
+        res.status(416).set('Content-Range', `bytes */${fileSize}`).end();
+        return;
+      }
       const chunkSize = end - start + 1;
 
       const fileStream = fs.createReadStream(filePath, { start, end });
@@ -536,7 +582,7 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res, next) => {
 
     // Check if user owns the file or is admin
     if (file.created_by !== req.user!.id && !['admin', 'director'].includes(req.user!.role)) {
-      throw BadRequestError('Not authorized to delete this file');
+      throw ForbiddenError('Not authorized to delete this file');
     }
 
     // Delete physical files
@@ -545,8 +591,14 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res, next) => {
       fs.unlinkSync(filePath);
     }
 
-    if (file.thumbnail_key) {
-      const thumbnailPath = path.join(config.uploadDir, file.thumbnail_key);
+    // Thumbnails are not stored in the DB: derive "thumb_<name>" from "optimized_<name>".
+    const storageBase = path.basename(file.storage_key);
+    if (storageBase.startsWith('optimized_')) {
+      const thumbnailPath = path.join(
+        config.uploadDir,
+        path.dirname(file.storage_key),
+        `thumb_${storageBase.slice('optimized_'.length)}`
+      );
       if (fs.existsSync(thumbnailPath)) {
         fs.unlinkSync(thumbnailPath);
       }
@@ -554,8 +606,8 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res, next) => {
 
     // Delete from database
     await DatabaseService.execute(
-      'DELETE FROM file_assets WHERE id = @fileId',
-      { fileId }
+      'DELETE FROM file_assets WHERE id = @fileId AND tenant_id = @tenantId',
+      { fileId, tenantId: req.user!.tenantId }
     );
 
     res.json({ success: true, message: 'File deleted' });
@@ -564,26 +616,5 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res, next) => {
   }
 });
 
-/**
- * @route GET /api/v1/files/folders
- * @desc Get list of folders
- */
-router.get('/folders', authenticate, async (req: AuthRequest, res, next) => {
-  try {
-    // There's no dedicated folder column -- storage_key is "<folder>/<filename>"
-    // (see POST /upload), so the folder is the first path segment. Real,
-    // computed list rather than the unconditional [] this used to return.
-    const rows = await DatabaseService.query<{ folder: string }>(
-      `SELECT DISTINCT split_part(storage_key, '/', 1) as folder
-           FROM file_assets WHERE tenant_id = @tenantId
-           ORDER BY folder`,
-      { tenantId: req.user!.tenantId }
-    );
-
-    res.json({ success: true, data: rows.map((r) => r.folder).filter(Boolean) });
-  } catch (error) {
-    next(error);
-  }
-});
 
 export default router;
