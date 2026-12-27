@@ -1,4 +1,5 @@
 import { DatabaseService } from './database.service';
+import { CoverService } from './cover.service';
 
 import { BadRequestError, ConflictError, NotFoundError } from '../middleware/error.middleware';
 import { slugify } from '../utils/slugify';
@@ -55,6 +56,8 @@ export interface CourseCategory {
   name: string | null;
   isDefault: boolean;
   courseCount: number;
+  /** Default image of the category (categories.cover_file_id, migration 052), or null. */
+  coverFileId: number | null;
 }
 
 function isDefaultCode(code: string): boolean {
@@ -63,8 +66,14 @@ function isDefaultCode(code: string): boolean {
 
 export class CategoryService {
   static async list(tenantId: number): Promise<CourseCategory[]> {
-    const rows = await DatabaseService.query<{ id: number; code: string; name: string | null; course_count: number }>(
-      `SELECT c.id, c.code, c.name,
+    const rows = await DatabaseService.query<{
+      id: number;
+      code: string;
+      name: string | null;
+      cover_file_id: number | null;
+      course_count: number;
+    }>(
+      `SELECT c.id, c.code, c.name, c.cover_file_id,
               (SELECT COUNT(*) FROM courses co
                WHERE co.tenant_id = c.tenant_id AND co.category = c.code AND co.deleted_at IS NULL) as course_count
        FROM categories c
@@ -78,6 +87,7 @@ export class CategoryService {
       name: r.name,
       isDefault: isDefaultCode(r.code),
       courseCount: Number(r.course_count) || 0,
+      coverFileId: r.cover_file_id != null ? Number(r.cover_file_id) : null,
     }));
   }
 
@@ -151,7 +161,21 @@ export class CategoryService {
       { tenantId, code, name }
     );
 
-    return { code, name, isDefault: isDefaultCode(code), courseCount: 0 };
+    return { code, name, isDefault: isDefaultCode(code), courseCount: 0, coverFileId: null };
+  }
+
+  /**
+   * Sets (fileId) or removes (null) the default image of a category. The file must be an
+   * image of the tenant (CoverService.resolveImageFileId). Returns the updated category.
+   */
+  static async setCover(tenantId: number, code: string, value: unknown): Promise<CourseCategory> {
+    await this.get(tenantId, code);
+    const fileId = (await CoverService.resolveImageFileId(tenantId, value)) ?? null;
+    await DatabaseService.execute(
+      'UPDATE categories SET cover_file_id = @fileId WHERE tenant_id = @tenantId AND code = @code',
+      { tenantId, code, fileId }
+    );
+    return this.get(tenantId, code);
   }
 
   /**

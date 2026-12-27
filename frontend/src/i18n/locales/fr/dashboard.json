@@ -58,11 +58,19 @@
     "filterByCourse": "Filtrer par cours",
     "allCourses": "Tous les cours",
     "noInProgress": "Aucune leçon en cours — commencez une formation pour la retrouver ici",
+    "noMandatory": "Aucune leçon obligatoire pour l'instant",
     "noLessons": "Aucune leçon disponible pour l'instant",
     "noFavorites": "Aucune leçon favorite pour l'instant",
     "durationMin": "{{count}} min",
     "completed": "Terminée",
-    "start": "Commencer"
+    "start": "Commencer",
+    "viewMode": "Mode d'affichage",
+    "viewModes": {
+      "showcase": "Vitrine",
+      "magazine": "Magazine",
+      "poster": "Affiche"
+    },
+    "progressLabel": "Progression"
   },
   "lessonsPage": {
     "title": "Leçons",

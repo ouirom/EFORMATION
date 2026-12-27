@@ -29,7 +29,11 @@ import {
 import { api } from '@/services/api'
 import { useCategoryLabel } from '@/lib/categories'
 import { FavoriteButton } from '@/components/FavoriteButton'
-import { CoverImage } from '@/components/CoverImage'
+import { CoverChain } from '@/components/CoverChain'
+import { courseCoverSources } from '@/lib/courseCover'
+import { LessonCover } from '@/components/LessonCover'
+import { MediaKindChip, MediaKindIcon } from '@/components/LessonMediaIndicators'
+import { getLessonMedia, firstLessonCover, getYoutubeUrl } from '@/lib/lessonMedia'
 
 export default function CourseDetailPage() {
   const { t } = useTranslation('courses')
@@ -111,6 +115,8 @@ export default function CourseDetailPage() {
     id: course.id,
     title: course.title || t('detail.defaultTitle'),
     coverFileId: (course.coverFileId ?? course.cover_file_id ?? null) as number | null,
+    categoryCoverFileId: (course.categoryCoverFileId ?? course.category_cover_file_id ?? null) as number | null,
+    fileTypeCoverFileId: (course.fileTypeCoverFileId ?? course.file_type_cover_file_id ?? null) as number | null,
     description: course.description || t('detail.defaultDescription'),
     instructor: {
       name: course.creatorName || t('detail.defaultInstructor'),
@@ -133,6 +139,8 @@ export default function CourseDetailPage() {
         duration_min: l.duration_min,
         duration: l.duration_min ? `${l.duration_min}min` : '-',
         type: l.type || 'video',
+        cover_file_id: l.cover_file_id ?? null,
+        file_type_cover_file_id: l.file_type_cover_file_id ?? null,
         completed: completedLessonIds.has(l.id),
         quizzes: l.quizzes || [],
         contents: l.contents || [],
@@ -177,8 +185,8 @@ export default function CourseDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Course Header */}
           <Card>
-            <CoverImage
-              fileId={mergedCourse.coverFileId}
+            <CoverChain
+              sources={courseCoverSources(mergedCourse)}
               alt={mergedCourse.title}
               className="h-48 sm:h-64 w-full rounded-t-lg"
               fallback={null}
@@ -265,6 +273,9 @@ export default function CourseDetailPage() {
                           key={lesson.id}
                           lesson={lesson}
                           courseId={id!}
+                          courseCoverFileId={mergedCourse.coverFileId}
+                          categoryCoverFileId={mergedCourse.categoryCoverFileId}
+                          siblingCoverFileId={firstLessonCover(mergedCourse.modules)}
                           enrolled={mergedCourse.enrolled}
                         />
                       ))}
@@ -441,23 +452,21 @@ export default function CourseDetailPage() {
 function LessonItem({
   lesson,
   courseId,
+  courseCoverFileId,
+  categoryCoverFileId,
+  siblingCoverFileId,
   enrolled,
 }: {
   lesson: any
   courseId: string
+  courseCoverFileId: number | null
+  categoryCoverFileId: number | null
+  siblingCoverFileId: number | null
   enrolled: boolean
 }) {
+  const { t } = useTranslation('courses')
   const navigate = useNavigate()
-  
-  const typeIcons: Record<string, React.ReactNode> = {
-    video: <Video className="h-4 w-4" />,
-    quiz: <HelpCircle className="h-4 w-4" />,
-    exercise: <FileText className="h-4 w-4" />,
-    article: <FileText className="h-4 w-4" />,
-    document: <FileText className="h-4 w-4" />,
-    link: <BookOpen className="h-4 w-4" />,
-    text: <FileText className="h-4 w-4" />,
-  }
+  const media = getLessonMedia(lesson)
 
   // Determine the correct link based on lesson type
   const getLessonLink = () => {
@@ -482,34 +491,45 @@ function LessonItem({
   return (
     <div
       onClick={handleClick}
-      className={`flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer ${
+      className={`flex items-center justify-between gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer ${
         !enrolled ? 'opacity-60 cursor-not-allowed' : ''
       }`}
     >
-      <div className="flex items-center gap-3">
-        {lesson.completed ? (
-          <div className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center">
-            <CheckCircle className="h-4 w-4 text-green-600" />
-          </div>
-        ) : enrolled ? (
-          <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-            {typeIcons[lesson.type] || <BookOpen className="h-4 w-4" />}
-          </div>
-        ) : (
-          <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-            <Lock className="h-4 w-4 text-muted-foreground" />
-          </div>
-        )}
-        <div>
-          <p className="font-medium text-sm">{lesson.title}</p>
+      <div className="flex min-w-0 items-center gap-3">
+        <LessonCover
+          lessonCoverFileId={lesson.cover_file_id}
+          courseCoverFileId={courseCoverFileId}
+          categoryCoverFileId={categoryCoverFileId}
+          fileTypeCoverFileId={lesson.file_type_cover_file_id}
+          siblingCoverFileId={siblingCoverFileId}
+          youtubeUrl={getYoutubeUrl(lesson)}
+          alt={lesson.title}
+          kind={media.main}
+          className="relative aspect-video w-24 shrink-0 rounded-md sm:w-36"
+        />
+        <div className="min-w-0">
+          <p className="font-medium text-sm truncate">{lesson.title}</p>
           <p className="text-xs text-muted-foreground">{lesson.duration}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <MediaKindIcon kind={media.main} />
+            {media.others.map((kind) => (
+              <MediaKindChip key={kind} kind={kind} />
+            ))}
+          </div>
         </div>
       </div>
-      {enrolled && !lesson.completed && (
-        <Button size="sm" variant="ghost">
-          <Play className="h-4 w-4" />
-        </Button>
-      )}
+      <div className="flex shrink-0 items-center gap-1">
+        {lesson.completed ? (
+          <CheckCircle className="h-5 w-5 text-green-600" role="img" aria-label={t('detail.lessonCompleted')} />
+        ) : !enrolled ? (
+          <Lock className="h-4 w-4 text-muted-foreground" role="img" aria-label={t('detail.lessonLocked')} />
+        ) : null}
+        {enrolled && !lesson.completed && (
+          <Button size="sm" variant="ghost">
+            <Play className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

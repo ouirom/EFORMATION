@@ -25,6 +25,16 @@ npm run db:migrate
 ```
 Ces migrations exécutent les `db/migrations/034…050_*.sql` correspondants (idempotents).
 
+## 3 bis. Vignettes de leçons (outils externes, pas de migration)
+Les vignettes générées depuis une vidéo ou un PDF demandent `ffmpeg` et `pdftoppm` (poppler-utils)
+sur la machine du backend (`FFMPEG_PATH`, `PDFTOPPM_PATH` dans `backend/.env`). Pour rattraper les
+leçons existantes sans image : `npm run covers:generate` dans `backend/` (après `npm run build`), ou
+`npm run covers:generate:dev`. Détails dans le [README principal](../README.md).
+
+## 3 ter. Images par défaut des catégories et des types de fichiers (migration 052)
+La migration `db/migrations/052_category_and_type_covers.sql` s'applique comme les autres `.sql` de `db/migrations/` (`psql -f`, idempotente) : colonne `categories.cover_file_id` et table `file_type_covers`. Elle est aussi incluse dans `bci_lms_schema_postgres.sql`.
+Puis, une fois, pour remplir les images par défaut vides de chaque tenant : `npm run covers:defaults` dans `backend/` (après `npm run build`), ou `npm run covers:defaults:dev`. Le script est additif et ne remplace aucune image existante.
+
 ## 4. Données initiales
 Créer au minimum un tenant et un compte administrateur avec `psql`
 (aucun script de seed n'est fourni).

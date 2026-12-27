@@ -12,7 +12,8 @@ import { PageLoading } from '@/components/ui/loading'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getInitials, formatDateTime, dateLocale } from '@/lib/utils'
-import { LessonRow } from '@/components/LessonRow'
+import { LessonCatalog } from '@/components/LessonCatalog'
+import { LessonViewSwitcher } from '@/components/LessonViewSwitcher'
 import { categoryGradient, useCategoryLabel } from '@/lib/categories'
 import { useTenantFeatures } from '@/lib/tenantSettings'
 import { levelFromXp } from '@/lib/gamification'
@@ -37,7 +38,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { CoverImage } from '@/components/CoverImage'
+import { CoverChain } from '@/components/CoverChain'
+import { courseCoverSources } from '@/lib/courseCover'
 
 export default function DashboardPage() {
   const { t } = useTranslation('dashboard')
@@ -218,6 +220,11 @@ export default function DashboardPage() {
       is_mandatory: f.isMandatory,
       course_title: f.courseTitle,
       module_title: f.moduleTitle,
+      cover_file_id: f.coverFileId,
+      course_cover_file_id: f.courseCoverFileId,
+      category_cover_file_id: f.categoryCoverFileId,
+      file_type_cover_file_id: f.fileTypeCoverFileId,
+      content_types: f.contentTypes,
     }))
 
   const dashboardStats = {
@@ -430,11 +437,7 @@ export default function DashboardPage() {
                     <CheckCircle className="h-3.5 w-3.5 text-amber-500" />
                     {t('mandatorySection.pendingLessons', { count: pendingMandatoryLessons.length })}
                   </h4>
-                  <div className="grid gap-2">
-                    {pendingMandatoryLessons.slice(0, 4).map((lesson: any) => (
-                      <LessonRow key={lesson.id} lesson={lesson} />
-                    ))}
-                  </div>
+                  <LessonCatalog lessons={pendingMandatoryLessons.slice(0, 4)} variant="compact" />
                 </div>
               )}
             </CardContent>
@@ -582,13 +585,13 @@ export default function DashboardPage() {
                 )}
               </div>
 
+              <div className="flex justify-end pt-4">
+                <LessonViewSwitcher />
+              </div>
+
               <TabsContent value="inProgress" className="space-y-2 mt-4">
                 {loadingInProgress ? <BlockSkeleton rows={3} /> : lessonsInProgress.length > 0 ? (
-                  <div className="grid gap-2">
-                    {lessonsInProgress.slice(0, 6).map((lesson: any) => (
-                      <LessonRow key={lesson.id} lesson={lesson} />
-                    ))}
-                  </div>
+                  <LessonCatalog lessons={lessonsInProgress.slice(0, 6)} variant="compact" />
                 ) : (
                   <Card className="p-8 text-center border-dashed">
                     <History className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
@@ -599,11 +602,7 @@ export default function DashboardPage() {
 
               <TabsContent value="all" className="space-y-2 mt-4">
                 {loadingLessonCatalog ? <BlockSkeleton rows={3} /> : lessonsFilteredByCourse.length > 0 ? (
-                  <div className="grid gap-2">
-                    {lessonsFilteredByCourse.slice(0, 10).map((lesson: any) => (
-                      <LessonRow key={lesson.id} lesson={lesson} />
-                    ))}
-                  </div>
+                  <LessonCatalog lessons={lessonsFilteredByCourse.slice(0, 10)} variant="compact" />
                 ) : (
                   <Card className="p-8 text-center border-dashed">
                     <Library className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
@@ -614,11 +613,7 @@ export default function DashboardPage() {
 
               <TabsContent value="favorites" className="space-y-2 mt-4">
                 {loadingFavorites ? <BlockSkeleton rows={2} /> : favoriteLessons.length > 0 ? (
-                  <div className="grid gap-2">
-                    {favoriteLessons.slice(0, 10).map((lesson: any) => (
-                      <LessonRow key={lesson.id} lesson={lesson} />
-                    ))}
-                  </div>
+                  <LessonCatalog lessons={favoriteLessons.slice(0, 10)} variant="compact" />
                 ) : (
                   <Card className="p-8 text-center border-dashed">
                     <Heart className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
@@ -940,8 +935,8 @@ function CourseCard({ course }: { course: any }) {
       <div className="flex flex-col md:flex-row">
         {/* Vignette thématique dynamique */}
         <div className={`w-full md:w-44 h-28 md:h-auto bg-gradient-to-br ${categoryGradient(course.category)} flex flex-col items-center justify-center p-3 text-white relative shrink-0 overflow-hidden`}>
-          <CoverImage
-            fileId={course.coverFileId ?? course.cover_file_id}
+          <CoverChain
+            sources={courseCoverSources(course)}
             alt={course.title}
             className="h-full w-full"
             fallback={<BookOpen className="h-8 w-8 text-white/90 group-hover:scale-110 transition-transform duration-300" />}

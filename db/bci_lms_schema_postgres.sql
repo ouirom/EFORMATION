@@ -941,6 +941,18 @@ CREATE TABLE IF NOT EXISTS whiteboards (
 ALTER TABLE api_keys ADD CONSTRAINT uq_api_key UNIQUE (key);
 ALTER TABLE assignment_reminders ADD CONSTRAINT uq_assignment_reminder UNIQUE (course_assignment_id, user_id, reminder_type);
 ALTER TABLE badges ADD CONSTRAINT UQ__badges__357D4CF96D52398F UNIQUE (code);
+-- Default images of categories and content types (migration 052)
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS cover_file_id BIGINT NULL;
+ALTER TABLE categories ADD CONSTRAINT fk_categories_cover_file FOREIGN KEY (cover_file_id) REFERENCES file_assets (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_categories_cover_file ON categories (cover_file_id) WHERE cover_file_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS file_type_covers (
+  tenant_id      BIGINT NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+  content_type   VARCHAR(20) NOT NULL CHECK (content_type IN ('pdf', 'docx', 'image', 'video_mp4', 'youtube_link', 'text')),
+  cover_file_id  BIGINT NULL REFERENCES file_assets (id) ON DELETE SET NULL,
+  updated_at     TIMESTAMP NOT NULL DEFAULT (now() at time zone 'utc'),
+  PRIMARY KEY (tenant_id, content_type)
+);
+
 ALTER TABLE blog_categories ADD CONSTRAINT uq_blog_categories_tenant_slug UNIQUE (tenant_id, slug);
 ALTER TABLE blog_tags ADD CONSTRAINT uq_blog_tags_tenant_slug UNIQUE (tenant_id, slug);
 ALTER TABLE categories ADD CONSTRAINT uq_category_name UNIQUE (tenant_id, name);

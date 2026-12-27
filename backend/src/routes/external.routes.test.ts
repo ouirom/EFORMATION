@@ -126,7 +126,7 @@ describe('Administration > Intervenants externes: access', () => {
 
   it('lists one tab of externals only, with the tab counts', async () => {
     mockDb();
-    mockedQuery.mockImplementation((query: string, params: any) => {
+    mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM users WHERE id = @id AND deleted_at IS NULL AND (tenant_id')) return Promise.resolve([requester()]);
       if (query.includes('GROUP BY u.status')) return Promise.resolve([{ status: 'pending', n: 2 }, { status: 'expired', n: 1 }, { status: 'deactivated', n: 1 }]);
       if (query.includes('SELECT COUNT(*) AS total')) return Promise.resolve([{ total: 1 }]);

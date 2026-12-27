@@ -52,6 +52,7 @@ const AdminCoursesPage = lazy(() => import('@/pages/admin/AdminCoursesPage'));
 const AdminCourseEditPage = lazy(() => import('@/pages/admin/AdminCourseEditPage'));
 const AdminAnalyticsPage = lazy(() => import('@/pages/admin/AdminAnalyticsPage'));
 const AdminAssignmentsPage = lazy(() => import('@/pages/admin/AdminAssignmentsPage'));
+const AdminCategoriesPage = lazy(() => import('@/pages/admin/AdminCategoriesPage'));
 const AdminTeamsPage = lazy(() => import('@/pages/admin/AdminTeamsPage'));
 const AdminBadgesPage = lazy(() => import('@/pages/admin/AdminBadgesPage'));
 const AdminCertificatesPage = lazy(() => import('@/pages/admin/AdminCertificatesPage'));
@@ -184,6 +185,7 @@ function App() {
             <Route path="externals" element={<ProtectedRoute roles={['super_admin', 'admin']}><AdminExternalsPage /></ProtectedRoute>} />
             <Route path="courses" element={<AdminCoursesPage />} />
             <Route path="courses/:id/edit" element={<AdminCourseEditPage />} />
+            <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="assignments" element={<AdminAssignmentsPage />} />
             <Route path="teams" element={<AdminTeamsPage />} />
             <Route path="badges" element={<AdminBadgesPage />} />

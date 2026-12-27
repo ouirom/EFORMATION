@@ -15,6 +15,9 @@ import { DocxViewer } from '@/components/DocxViewer'
 import { XlsxViewer } from '@/components/XlsxViewer'
 import { PptxViewer } from '@/components/PptxViewer'
 import { FavoriteButton } from '@/components/FavoriteButton'
+import { LessonCover } from '@/components/LessonCover'
+import { MediaKindChip, MediaKindIcon } from '@/components/LessonMediaIndicators'
+import { getLessonMedia, firstLessonCover, getYoutubeUrl } from '@/lib/lessonMedia'
 import {
   ArrowLeft,
   ArrowRight,
@@ -82,7 +85,18 @@ interface LessonData {
 interface Module {
   id: number
   title: string
-  lessons: { id: number; public_id: string; title: string; type: string; duration_min: number; position: number }[]
+  lessons: {
+    id: number
+    public_id: string
+    title: string
+    type: string
+    duration_min: number
+    position: number
+    cover_file_id?: number | null
+    file_type_cover_file_id?: number | null
+    content_types?: string | null
+    contents?: { type: string; url?: string | null }[]
+  }[]
 }
 
 interface LessonProgress {
@@ -248,14 +262,17 @@ export default function LessonPage() {
     },
   })
 
-  // Fetch course modules for navigation
-  const { data: modules = [] } = useQuery<Module[]>({
-    queryKey: ['course-modules', courseId],
+  // Course outline for the side menu. GET /modules does not return the lessons, so this uses
+  // the full structure (modules > lessons > contents), which also carries the course cover.
+  const { data: courseOutline } = useQuery<{ cover_file_id: number | null; category_cover_file_id?: number | null; modules: Module[] }>({
+    queryKey: ['course-full', courseId],
     queryFn: async () => {
-      const response = await api.get(`/modules?courseId=${courseId}`)
-      return response.data.data || []
+      const response = await api.get(`/courses/${courseId}/full`)
+      return response.data.data
     },
+    enabled: !!courseId,
   })
+  const modules = courseOutline?.modules ?? []
 
   // While this lesson is open, give the user more idle leeway than the app-wide
   // default, proportional to how long the lesson is meant to take.
@@ -1268,20 +1285,31 @@ export default function LessonPage() {
                     <div className="divide-y">
                       {(module.lessons || []).map((l) => {
                         const isCurrent = l.public_id === lessonId
+                        const media = getLessonMedia(l)
                         return (
                           <Link
                             key={l.id}
                             to={`/courses/${courseId}/lessons/${l.public_id}`}
+                            aria-current={isCurrent ? 'page' : undefined}
                             className={`flex items-center gap-3 px-4 py-3 hover:bg-muted/60 transition-all duration-200 group ${
                               isCurrent ? 'bg-primary/10 border-l-4 border-l-primary font-semibold' : ''
                             }`}
                           >
-                            <div className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${isCurrent ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted'}`}>
-                              {isCurrent ? (
-                                <Play className="h-3 w-3 fill-current ml-0.5" />
-                              ) : (
-                                <BookOpen className="h-3 w-3" />
-                              )}
+                            <div className="relative shrink-0">
+                              <LessonCover
+                                lessonCoverFileId={l.cover_file_id}
+                                courseCoverFileId={courseOutline?.cover_file_id}
+                                categoryCoverFileId={courseOutline?.category_cover_file_id}
+                                fileTypeCoverFileId={l.file_type_cover_file_id}
+                                siblingCoverFileId={firstLessonCover(modules)}
+                                youtubeUrl={getYoutubeUrl(l)}
+                                alt={l.title}
+                                kind={media.main}
+                                className={`relative aspect-video w-[104px] rounded-md transition-transform group-hover:scale-105 ${isCurrent ? 'ring-2 ring-primary' : ''}`}
+                              />
+                              <span className="absolute -bottom-1.5 -right-1.5 ring-2 ring-card rounded-full">
+                                <MediaKindIcon kind={media.main} className="h-5 w-5 [&>svg]:h-2.5 [&>svg]:w-2.5" />
+                              </span>
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
@@ -1297,6 +1325,13 @@ export default function LessonPage() {
                                 <Clock className="h-3 w-3" />
                                 {l.duration_min || '-'} min
                               </p>
+                              {media.others.length > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {media.others.map((kind) => (
+                                    <MediaKindChip key={kind} kind={kind} />
+                                  ))}
+                                </div>
+                              )}
                             </div>
                             <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
                           </Link>

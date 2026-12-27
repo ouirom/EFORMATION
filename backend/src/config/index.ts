@@ -74,6 +74,11 @@ export const config = {
   uploadDir: process.env.UPLOAD_DIR || './uploads',
   maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '104857600', 10), // 100MB default
 
+  // External tools used to generate lesson cover previews (services/preview.service.ts).
+  // Plain command names are resolved through PATH; set an absolute path if they are not on it.
+  ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+  pdftoppmPath: process.env.PDFTOPPM_PATH || 'pdftoppm',
+
   // Email
   smtp: {
     // No fallback host: an empty value lets NotificationService.getEmailConfig

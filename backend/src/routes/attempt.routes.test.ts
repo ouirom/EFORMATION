@@ -290,11 +290,28 @@ describe('GET /attempts/user/:userId scoping', () => {
 });
 
 describe('GET /attempts/:id (results)', () => {
+  it('refuses another learner\'s attempt to a user outside the requester hierarchy', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      if (query.includes('FROM attempts a')) {
+        return Promise.resolve([{ id: 901, user_id: 42, status: 'graded', quiz_title: 'Quiz', passing_score: 70 }]);
+      }
+      if (query.includes('SELECT role, direction_id, service_id, supervisor_id FROM users')) {
+        return Promise.resolve([{ role: 'agent', direction_id: null, service_id: null, supervisor_id: null }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp()).get('/attempts/901').set('Authorization', `Bearer ${agentToken}`);
+
+    expect(response.status).toBe(403);
+  });
+
   it('returns imageFileId on each answered question', async () => {
     mockedQuery.mockImplementation((query: string) => {
       if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
       if (query.includes('FROM attempts a')) {
-        return Promise.resolve([{ id: 900, status: 'graded', quiz_title: 'Quiz', passing_score: 70 }]);
+        return Promise.resolve([{ id: 900, user_id: 5, status: 'graded', quiz_title: 'Quiz', passing_score: 70 }]);
       }
       if (query.includes('FROM answers a')) {
         return Promise.resolve([{ id: 1, question_id: 1, prompt: 'Q1', type: 'mcq', image_file_id: 400 }]);

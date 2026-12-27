@@ -43,7 +43,9 @@
         "The mandatory courses section shows your progress and flags due dates that are near or past.",
         "The catalog at the bottom of the page groups your in-progress, mandatory, recommended, completed and favorite courses.",
         "Click \"Continue\" to resume a course where you left off.",
-        "The leaderboard only compares the organization's staff (the whole organization, your division or your department, depending on its setting); it is not shown to external participants."
+        "The leaderboard only compares the organization's staff (the whole organization, your division or your department, depending on its setting); it is not shown to external participants.",
+        "Lessons appear as cards with their image: the band at the bottom shows the content types (video, PDF, Word, image, text), the duration and your progress.",
+        "The selector above the lessons chooses the display: Showcase (image grid), Magazine (list) or Poster (default). Your choice is remembered and also applies to the lesson catalog."
       ]
     },
     "courses": {
@@ -61,7 +63,8 @@
         "Click \"Enroll\" to join the course before starting a lesson.",
         "Review the syllabus, objectives, and reviews before starting.",
         "Track your progress module by module in the \"Progress\" tab.",
-        "A certificate of completion is issued at the end if the course offers one."
+        "A certificate of completion is issued at the end if the course offers one.",
+        "Each lesson shows a thumbnail, its content types and a check mark once completed; a padlock means you need to enroll to access it."
       ]
     },
     "lessons": {
@@ -69,7 +72,9 @@
       "tips": [
         "Find all your lessons in a single catalog, across every course.",
         "Filter by tab: \"In progress\", \"Mandatory\", or \"All\".",
-        "Search a lesson by title, or filter by course if you're taking several courses."
+        "Search a lesson by title, or filter by course if you're taking several courses.",
+        "Each lesson is shown as a card with its image. The icons and chips show the content types it contains (video, PDF, Word, image, text).",
+        "The \"Showcase\", \"Magazine\" or \"Poster\" selector changes how lessons are displayed; your choice is remembered on this device."
       ]
     },
     "lesson": {
@@ -78,7 +83,8 @@
         "The lesson content (video, document, or link) is displayed on this page.",
         "Mark the lesson as complete to advance your tracking. If a minimum time is required, the button shows how many minutes you still need to spend on the lesson.",
         "If the lesson includes a quiz, it unlocks once the lesson is complete; the required score is shown.",
-        "The \"Resources\", \"My notes\" and \"Comments\" tabs let you download documents, take personal notes and talk with other learners."
+        "The \"Resources\", \"My notes\" and \"Comments\" tabs let you download documents, take personal notes and talk with other learners.",
+        "The side menu lists the course lessons with a thumbnail and their content types; the current lesson is highlighted."
       ]
     },
     "lessonQuizzes": {
@@ -276,6 +282,16 @@
         "External participants are hidden by default: they are managed in Administration > External participants (requests, invitations, end of access). Tick \"Include external participants\" or filter on the \"External\" role to see them here."
       ]
     },
+    "adminCategories": {
+      "title": "Categories",
+      "tips": [
+        "Manage course categories here: create, rename or delete them. A category used by courses cannot be deleted.",
+        "Add a default image to a category: it is used for the category's courses that have no image of their own.",
+        "Each file type (PDF, Word, image, MP4 video, YouTube link, text) has a default image, used for lessons of that type.",
+        "Image order for a lesson: its own image, the YouTube thumbnail, another lesson's image in the course, the course image, then the category image, and finally the file type image.",
+        "Only JPG, PNG or WebP images are accepted (5 MB max)."
+      ]
+    },
     "adminCourses": {
       "title": "Course management",
       "tips": [
@@ -285,7 +301,7 @@
         "The action menu also lets you duplicate or delete a course.",
         "\"Audience scope\" limits who can see and take the course: \"General\" (the whole organization), or an enterprise, subsidiary, direction, service or a role.",
         "\"Visible to external participants\" (edit form) opens the course to external participants; an \"Externals\" badge flags it in the list. By default externals see no course, except those they are already enrolled in or that are assigned to them.",
-        "Add a cover image; without one, it is picked automatically from the content (the first image of the lesson)."
+        "Add a cover image; without one, it is picked automatically from the content: the first image of the lesson, otherwise a generated capture of its first video or of the first page of its PDF (no PDF capture when the lesson has a YouTube link)."
       ]
     },
     "adminCourseEdit": {
@@ -296,7 +312,7 @@
         "Each lesson can be mandatory, show a presence check (\"are you still there?\") at a percentage of its duration, reset the time spent when reopened or allow downloading its document.",
         "Add quizzes to a lesson and manage their questions from this page.",
         "The \"Settings\" tab links back to managing the course's general information.",
-        "Add a cover image; without one, it is picked automatically from the content (the first image of the lesson).",
+        "Add a cover image; without one, it is picked automatically from the content: the first image of the lesson, otherwise a generated capture of its first video or of the first page of its PDF (no PDF capture when the lesson has a YouTube link).",
         "You can attach an image to each question."
       ]
     },

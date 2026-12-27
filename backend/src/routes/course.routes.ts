@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { body, param, query, validationResult } from 'express-validator';
-import { CourseService, ModuleService, LessonService, ContentService } from '../services/course.service';
+import { body, validationResult } from 'express-validator';
+import { CourseService } from '../services/course.service';
 import { CategoryService } from '../services/category.service';
 import { CoverService } from '../services/cover.service';
+import { FileTypeCoverService } from '../services/file-type-cover.service';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, ForbiddenError } from '../middleware/error.middleware';
 import { AuditService } from '../services/audit.service';
@@ -185,6 +186,75 @@ router.delete(
         code: req.params.code,
       });
       res.json({ success: true, message: 'Category deleted' });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Default images: a category's image (categories.cover_file_id) and one image per content
+// type (file_type_covers). `coverFileId` must be sent: a number sets the image, null removes it.
+const coverFileIdField = () =>
+  body('coverFileId')
+    .exists()
+    .bail()
+    .custom((value) => value === null || (Number.isInteger(Number(value)) && Number(value) > 0));
+
+/**
+ * @route PUT /api/v1/courses/categories/:code/cover
+ * @desc Set (coverFileId: file id) or remove (coverFileId: null) a category's default image
+ */
+router.put(
+  '/categories/:code/cover',
+  authenticate,
+  authorize('admin', 'director', 'manager'),
+  [coverFileIdField()],
+  async (req: AuthRequest, res, next) => {
+    try {
+      validate(req);
+      const category = await CategoryService.setCover(req.user!.tenantId, req.params.code, req.body.coverFileId);
+      await AuditService.log(req.user!.tenantId, req.user!.id, 'CATEGORY_COVER_UPDATED', 'categories', null, {
+        code: category.code,
+        coverFileId: category.coverFileId,
+      });
+      res.json({ success: true, data: { id: category.code, ...category } });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * @route GET /api/v1/courses/file-type-covers
+ * @desc Default image of each supported content type (null when none is set)
+ */
+router.get('/file-type-covers', authenticate, async (req: AuthRequest, res, next) => {
+  try {
+    const covers = await FileTypeCoverService.list(req.user!.tenantId);
+    res.json({ success: true, data: covers });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * @route PUT /api/v1/courses/file-type-covers/:contentType
+ * @desc Set (coverFileId: file id) or remove (coverFileId: null) the default image of a content type
+ */
+router.put(
+  '/file-type-covers/:contentType',
+  authenticate,
+  authorize('admin', 'director', 'manager'),
+  [coverFileIdField()],
+  async (req: AuthRequest, res, next) => {
+    try {
+      validate(req);
+      const cover = await FileTypeCoverService.set(req.user!.tenantId, req.params.contentType, req.body.coverFileId);
+      await AuditService.log(req.user!.tenantId, req.user!.id, 'FILE_TYPE_COVER_UPDATED', 'file_type_covers', null, {
+        contentType: cover.contentType,
+        coverFileId: cover.coverFileId,
+      });
+      res.json({ success: true, data: cover });
     } catch (error) {
       next(error);
     }

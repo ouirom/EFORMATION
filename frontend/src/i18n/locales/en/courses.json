@@ -45,6 +45,8 @@
     }
   },
   "detail": {
+    "lessonCompleted": "Lesson completed",
+    "lessonLocked": "Enroll in the course to access this lesson",
     "notFoundTitle": "Course not found",
     "notFoundHint": "This course doesn't exist or isn't accessible.",
     "backToCatalog": "Back to catalog",

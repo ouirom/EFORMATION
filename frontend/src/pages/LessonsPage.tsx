@@ -8,7 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageLoading } from '@/components/ui/loading'
 import { QueryError } from '@/components/ui/query-error'
-import { LessonRow } from '@/components/LessonRow'
+import { LessonCatalog } from '@/components/LessonCatalog'
+import { LessonViewSwitcher } from '@/components/LessonViewSwitcher'
 import { History, Library, Search, Target, ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -131,6 +132,10 @@ export default function LessonsPage() {
           </div>
         </div>
 
+        <div className="flex justify-end">
+          <LessonViewSwitcher />
+        </div>
+
         {(['inProgress', 'mandatory', 'all'] as const).map((tabValue) => (
           <TabsContent key={tabValue} value={tabValue} className="space-y-3 mt-4">
             {isLoading ? (
@@ -139,10 +144,8 @@ export default function LessonsPage() {
               <QueryError onRetry={() => refetch()} />
             ) : lessons.length > 0 ? (
               <>
-                <div className="grid gap-2 animate-fade-in-up">
-                  {lessons.map((lesson: any) => (
-                    <LessonRow key={lesson.id} lesson={lesson} />
-                  ))}
+                <div className="animate-fade-in-up">
+                  <LessonCatalog lessons={lessons} />
                 </div>
                 {totalPages > 1 && (
                   <div className="flex items-center justify-center gap-3 pt-2">

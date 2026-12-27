@@ -58,11 +58,19 @@
     "filterByCourse": "Filter by course",
     "allCourses": "All courses",
     "noInProgress": "No lessons in progress — start a course to see it here",
+    "noMandatory": "No mandatory lessons yet",
     "noLessons": "No lessons available yet",
     "noFavorites": "No favorite lessons yet",
     "durationMin": "{{count}} min",
     "completed": "Completed",
-    "start": "Start"
+    "start": "Start",
+    "viewMode": "Display mode",
+    "viewModes": {
+      "showcase": "Showcase",
+      "magazine": "Magazine",
+      "poster": "Poster"
+    },
+    "progressLabel": "Progress"
   },
   "lessonsPage": {
     "title": "Lessons",

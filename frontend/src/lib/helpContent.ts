@@ -53,6 +53,7 @@ export const helpTopics: HelpTopic[] = [
   { pattern: '/admin/externals', key: 'adminExternals' },
   { pattern: '/admin/courses', key: 'adminCourses' },
   { pattern: '/admin/courses/:id/edit', key: 'adminCourseEdit' },
+  { pattern: '/admin/categories', key: 'adminCategories' },
   { pattern: '/admin/assignments', key: 'adminAssignments' },
   { pattern: '/admin/teams', key: 'adminTeams' },
   { pattern: '/admin/badges', key: 'adminBadges' },

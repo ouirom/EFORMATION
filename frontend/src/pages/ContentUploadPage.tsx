@@ -57,8 +57,24 @@ export default function ContentUploadPage() {
     queryKey: ['lesson-files', lessonId],
     queryFn: async () => {
       if (!lessonId) return []
-      const response = await api.get(`/lessons/${lessonId}/files`)
-      return response.data?.data || []
+      // Files of a lesson are the lesson's contents that carry a file (see
+      // POST /contents). There is no /lessons/:id/files endpoint.
+      const response = await api.get('/contents', { params: { lessonId } })
+      const rows: any[] = Array.isArray(response.data?.data) ? response.data.data : []
+      return rows
+        .filter((c) => c.file_id != null)
+        .map((c): LessonFile => ({
+          id: c.file_id,
+          lesson_id: c.lesson_id,
+          file_id: c.file_id,
+          filename: c.filename ?? c.title,
+          original_filename: c.filename ?? c.title,
+          file_type: c.type,
+          mime_type: c.mime_type ?? '',
+          size: Number(c.size_bytes) || 0,
+          uploaded_by: '',
+          uploaded_at: c.created_at,
+        }))
     },
     enabled: !!lessonId,
   })
@@ -328,10 +344,14 @@ export default function ContentUploadPage() {
                         <p className="text-xs text-muted-foreground">
                           {formatFileSize(file.size)}
                         </p>
-                        <span className="text-xs text-muted-foreground">·</span>
-                        <p className="text-xs text-muted-foreground">
-                          {t('contentUpload.uploadedBy', { name: file.uploaded_by })}
-                        </p>
+                        {file.uploaded_by && (
+                          <>
+                            <span className="text-xs text-muted-foreground">·</span>
+                            <p className="text-xs text-muted-foreground">
+                              {t('contentUpload.uploadedBy', { name: file.uploaded_by })}
+                            </p>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

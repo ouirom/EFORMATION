@@ -18,6 +18,8 @@ const envSchema = z
     DB_PASSWORD: z.string().optional(),
     JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
     JWT_REFRESH_SECRET: z.string().min(1, 'JWT_REFRESH_SECRET is required'),
+    FFMPEG_PATH: z.string().min(1).optional(),
+    PDFTOPPM_PATH: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (!env.DB_USER) {

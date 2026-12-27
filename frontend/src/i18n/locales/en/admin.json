@@ -344,6 +344,32 @@
       "description": "{{name}} will be signed out of every device right away and will have to sign in again. Pending password-reset links will stop working."
     }
   },
+  "categoriesPage": {
+    "title": "Categories",
+    "subtitle": "Manage course categories and their default images.",
+    "manageLink": "Manage default images",
+    "tabs": {
+      "categories": "Course categories",
+      "fileTypes": "File types"
+    },
+    "categoriesIntro": "Default image of the category's courses, used when a course has no image of its own.",
+    "fileTypesIntro": "Default image of lessons by content type. Used after the lesson's own image, the course image and the category image.",
+    "categoryImageLabel": "Category default image",
+    "fileTypeImageLabel": "File type default image",
+    "imageHint": "JPG, PNG or WebP, 5 MB max.",
+    "fileTypes": {
+      "pdf": "PDF",
+      "docx": "Word document (DOCX)",
+      "image": "Image",
+      "video_mp4": "Video (MP4)",
+      "youtube_link": "YouTube link",
+      "text": "Text"
+    },
+    "toasts": {
+      "coverSaved": "Image saved",
+      "coverError": "Could not save the image"
+    }
+  },
   "courses": {
     "categories": {
       "undefined": "Undefined"

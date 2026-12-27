@@ -29,6 +29,8 @@ export interface CourseCategory {
   name: string | null
   isDefault: boolean
   courseCount: number
+  /** Default image of the category (migration 052); null when none is set. */
+  coverFileId?: number | null
 }
 
 // Older rows/seed data used a short code for the same category.

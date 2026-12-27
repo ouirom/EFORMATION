@@ -81,6 +81,33 @@ Une plateforme complète de e-learning multi-tenant pour entreprises, avec IA p�
 - Compte Twilio (pour SMS/WhatsApp)
 - Compte Firebase (pour les notifications push)
 - Projet LiveKit (Cloud ou auto-hébergé, pour la visioconférence)
+- ffmpeg et pdftoppm (poppler-utils) (optionnels, pour les vignettes de cours générées depuis une vidéo ou un PDF)
+
+#### Outils de vignettes (ffmpeg, pdftoppm)
+
+Sans image dans une leçon, le backend tire une vignette de sa vidéo (`ffmpeg`, une image à ~1 s)
+ou de la première page de son PDF (`pdftoppm`, de poppler-utils). Sans ces outils, rien n'est généré
+et l'application fonctionne normalement. Le conteneur Docker les installe déjà.
+
+- Windows : `winget install Gyan.FFmpeg` et `winget install oschwartz10612.Poppler`, puis, si besoin,
+  renseigner `FFMPEG_PATH` et `PDFTOPPM_PATH` dans `backend/.env` avec le chemin complet des `.exe`.
+- Linux (Debian/Ubuntu) : `sudo apt install ffmpeg poppler-utils`.
+
+Pour les leçons existantes (sans image de couverture), lancer une fois le rattrapage, tous tenants :
+```bash
+cd backend
+npm run build && npm run covers:generate     # version compilée (utilisée par Docker)
+npm run covers:generate:dev                  # version source (tsx)
+# TENANT_ID=2 npm run covers:generate        # un seul tenant
+```
+Le script affiche le nombre de couvertures générées.
+
+Images par défaut des catégories de cours et des types de fichiers (migration `052`) : un script idempotent crée, pour chaque tenant, une image JPEG originale par catégorie et par type de fichier (PDF, Word, image, vidéo MP4, lien YouTube, texte). Il ne remplit que les emplacements vides, sans toucher aux images existantes. La gestion se fait dans **Administration > Catégories**.
+```bash
+cd backend
+npm run build && npm run covers:defaults    # version compilée
+npm run covers:defaults:dev                 # version source (tsx)
+```
 
 ## 🚀 Installation
 
@@ -163,7 +190,7 @@ LIVEKIT_API_SECRET=your-livekit-api-secret
 psql -U postgres -c "CREATE DATABASE db_eformation"
 psql -U postgres -d db_eformation -f db/bci_lms_schema_postgres.sql
 
-# Puis les migrations 034 → 050
+# Puis les migrations 034 → 050 (051 et 052 : voir db/README.md)
 npm run db:migrate
 ```
 

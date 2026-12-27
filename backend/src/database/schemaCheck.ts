@@ -38,6 +38,8 @@ const REQUIRED_COLUMNS: { table: string; column: string; migration: string }[] =
   { table: 'lessons', column: 'cover_file_id', migration: '051_cover_images' },
   { table: 'quizzes', column: 'cover_file_id', migration: '051_cover_images' },
   { table: 'questions', column: 'image_file_id', migration: '051_cover_images' },
+  { table: 'categories', column: 'cover_file_id', migration: '052_category_and_type_covers' },
+  { table: 'file_type_covers', column: 'cover_file_id', migration: '052_category_and_type_covers' },
 ];
 
 /** Returns the migrations that still need to run (empty when the schema is up to date). */

@@ -32,7 +32,8 @@ import { api } from '@/services/api'
 import { categoryGradient, useCategoryLabel } from '@/lib/categories'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { formatDuration, dateLocale } from '@/lib/utils'
-import { CoverImage } from '@/components/CoverImage'
+import { CoverChain } from '@/components/CoverChain'
+import { courseCoverSources } from '@/lib/courseCover'
 
 export default function CoursesPage() {
   const { t } = useTranslation('courses')
@@ -388,8 +389,8 @@ function CourseGridCard({ course, showAssignment = false, isCompleted = false }:
   return (
     <Card className={`overflow-hidden group hover-card-lift border-border/80 hover:border-primary/40 transition-all duration-300 ${isCompleted ? 'border-green-300 dark:border-green-800' : ''}`}>
       <div className={`h-40 flex items-center justify-center relative overflow-hidden ${isCompleted ? 'bg-gradient-to-br from-green-600 to-emerald-700 text-white' : `bg-gradient-to-br ${categoryGradient(course.category)} text-white`}`}>
-        <CoverImage
-          fileId={course.coverFileId ?? course.cover_file_id}
+        <CoverChain
+          sources={courseCoverSources(course)}
           alt={course.title}
           className="h-full w-full"
           fallback={
@@ -488,8 +489,8 @@ function CourseListCard({ course, showAssignment = false, isCompleted = false }:
     <Card className={`overflow-hidden hover:translate-x-1.5 hover:shadow-md transition-all duration-200 group border-border/80 hover:border-primary/40 ${isCompleted ? 'border-green-300 bg-green-50/30' : ''}`}>
       <div className="flex flex-col md:flex-row">
         <div className={`w-full md:w-56 h-32 md:h-auto flex items-center justify-center relative shrink-0 overflow-hidden ${isCompleted ? 'bg-gradient-to-br from-green-600 to-emerald-700 text-white' : `bg-gradient-to-br ${categoryGradient(course.category)} text-white`}`}>
-          <CoverImage
-            fileId={course.coverFileId ?? course.cover_file_id}
+          <CoverChain
+            sources={courseCoverSources(course)}
             alt={course.title}
             className="h-full w-full"
             fallback={<BookOpen className="h-8 w-8 text-white/90 group-hover:scale-110 transition-transform duration-300" />}

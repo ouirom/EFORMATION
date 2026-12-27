@@ -17,7 +17,7 @@ export function SessionTimeoutDialog({
   return (
     <Dialog open={open}>
       <DialogContent
-        className="sm:max-w-sm"
+        className="sm:max-w-sm md:w-full md:max-w-sm"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >

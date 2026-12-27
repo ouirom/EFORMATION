@@ -1,4 +1,11 @@
 {
+  "mediaKinds": {
+    "video": "Vidéo",
+    "pdf": "PDF",
+    "docx": "Word",
+    "image": "Image",
+    "text": "Texte"
+  },
   "language": "Langue",
   "actions": {
     "save": "Enregistrer",

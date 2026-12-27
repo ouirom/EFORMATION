@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
 
 /**
  * Wrapper for async middleware/route handlers to prevent unhandled promise rejections

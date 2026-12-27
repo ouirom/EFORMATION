@@ -1,7 +1,9 @@
 import { CategoryService } from './category.service';
 import { DatabaseService } from './database.service';
+import { CoverService } from './cover.service';
 
 jest.mock('./database.service');
+jest.mock('./cover.service');
 
 const mockedQuery = DatabaseService.query as jest.Mock;
 const mockedExecute = DatabaseService.execute as jest.Mock;
@@ -37,8 +39,8 @@ describe('CategoryService.list', () => {
       { id: 2, code: 'annonces', name: 'Annonces', course_count: 0 },
     ]);
     expect(await CategoryService.list(10)).toEqual([
-      { code: 'technology', name: null, isDefault: true, courseCount: 3 },
-      { code: 'annonces', name: 'Annonces', isDefault: false, courseCount: 0 },
+      { code: 'technology', name: null, isDefault: true, courseCount: 3, coverFileId: null },
+      { code: 'annonces', name: 'Annonces', isDefault: false, courseCount: 0, coverFileId: null },
     ]);
   });
 });
@@ -146,5 +148,47 @@ describe('CategoryService.codesMatching', () => {
 
   it('matches nothing for a blank term', async () => {
     expect(await CategoryService.codesMatching(10, '  ')).toEqual([]);
+  });
+});
+
+describe('CategoryService.setCover', () => {
+  beforeEach(() => {
+    (CoverService.resolveImageFileId as jest.Mock).mockReset();
+  });
+
+  it('stores the image after checking it is an image of the tenant', async () => {
+    mockCategories([{ id: 1, code: 'technology', name: null, course_count: 0 }]);
+    (CoverService.resolveImageFileId as jest.Mock).mockResolvedValue(42);
+
+    await CategoryService.setCover(10, 'technology', 42);
+
+    expect(CoverService.resolveImageFileId).toHaveBeenCalledWith(10, 42);
+    expect(mockedExecute).toHaveBeenCalledWith(
+      expect.stringContaining('UPDATE categories SET cover_file_id'),
+      { tenantId: 10, code: 'technology', fileId: 42 }
+    );
+  });
+
+  it('removes the image when given null', async () => {
+    mockCategories([{ id: 1, code: 'technology', name: null, course_count: 0 }]);
+    (CoverService.resolveImageFileId as jest.Mock).mockResolvedValue(null);
+
+    await CategoryService.setCover(10, 'technology', null);
+
+    expect(mockedExecute).toHaveBeenCalledWith(expect.any(String), { tenantId: 10, code: 'technology', fileId: null });
+  });
+
+  it('refuses a file that is not an image, and writes nothing', async () => {
+    mockCategories([{ id: 1, code: 'technology', name: null, course_count: 0 }]);
+    (CoverService.resolveImageFileId as jest.Mock).mockRejectedValue(new Error('imageFileId must reference an image file'));
+
+    await expect(CategoryService.setCover(10, 'technology', 7)).rejects.toThrow('must reference an image');
+    expect(mockedExecute).not.toHaveBeenCalled();
+  });
+
+  it('404s on an unknown code', async () => {
+    mockCategories([]);
+    await expect(CategoryService.setCover(10, 'nope', null)).rejects.toThrow();
+    expect(mockedExecute).not.toHaveBeenCalled();
   });
 });

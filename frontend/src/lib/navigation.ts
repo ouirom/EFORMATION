@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   LayoutDashboard,
   BookOpen,
+  Tag,
   MessageSquare,
   Video,
   Bell,
@@ -75,6 +76,7 @@ export const adminNavItems: NavItem[] = [
   { icon: Users, labelKey: 'adminNav.users', path: '/admin/users', tourId: 'users' },
   { icon: Briefcase, labelKey: 'adminNav.externals', path: '/admin/externals' },
   { icon: BookOpen, labelKey: 'adminNav.courses', path: '/admin/courses', tourId: 'courses' },
+  { icon: Tag, labelKey: 'adminNav.categories', path: '/admin/categories' },
   { icon: UserPlus, labelKey: 'adminNav.assignments', path: '/admin/assignments' },
   { icon: UsersRound, labelKey: 'adminNav.teams', path: '/admin/teams' },
   { icon: Award, labelKey: 'adminNav.badges', path: '/admin/badges' },

@@ -1,12 +1,15 @@
 import { CoverService } from './cover.service';
 import { DatabaseService } from './database.service';
+import { PreviewService } from './preview.service';
 import { logger } from '../utils/logger';
 
 jest.mock('./database.service');
+jest.mock('./preview.service');
 jest.mock('../utils/logger', () => ({ logger: { error: jest.fn(), warn: jest.fn() } }));
 
 const mockedQuery = DatabaseService.query as jest.Mock;
 const mockedExecute = DatabaseService.execute as jest.Mock;
+const mockedPreview = PreviewService as jest.Mocked<typeof PreviewService>;
 
 const TENANT = 10;
 
@@ -26,6 +29,13 @@ const FILE_LOOKUP = 'FROM file_assets WHERE id';
 const LESSON_COVER_QUERY = 'SELECT cover_file_id FROM lessons';
 const COURSE_COVER_QUERY = 'SELECT cover_file_id FROM courses';
 const COURSE_FIRST_LESSON_QUERY = 'JOIN modules m ON m.id = l.module_id AND m.tenant_id';
+const SOURCE_IN_LESSON_QUERY = 'AND file_id = @fileId';
+const VIDEO_QUERY = "c.type = 'video_mp4'";
+const PDF_QUERY = "c.type = 'pdf'";
+const YOUTUBE_QUERY = "type = 'youtube_link'";
+const EXISTING_PREVIEW_QUERY = 'AND filename = @filename';
+const INSERT_FILE_QUERY = 'INSERT INTO file_assets';
+const COURSES_WITH_COVER_QUERY = 'SELECT id FROM courses WHERE tenant_id = @tenantId AND cover_file_id';
 
 describe('CoverService.deriveLessonCover', () => {
   it('prefers the first image content over an image embedded in text', async () => {
@@ -188,5 +198,247 @@ describe('CoverService.resolveCoverFileId', () => {
     answerQueries({ [FILE_LOOKUP]: [] });
 
     await expect(CoverService.resolveCoverFileId(TENANT, 21)).rejects.toThrow();
+  });
+});
+
+/** Lesson with no image content and no text image: the cover can only come from a preview source. */
+function noImageAnswers(extra: Record<string, any[] | Error> = {}) {
+  return {
+    [IMAGE_QUERY]: [],
+    [TEXT_QUERY]: [{ body: '<p>Texte</p>' }],
+    ...extra,
+  };
+}
+
+describe('CoverService preview covers', () => {
+  beforeEach(() => {
+    mockedPreview.enqueue.mockReset();
+    mockedPreview.resolveUploadPath.mockReset().mockReturnValue('/uploads/2026/12/video.mp4');
+    mockedPreview.videoFrameJpeg.mockReset().mockResolvedValue(Buffer.from('jpeg'));
+    mockedPreview.pdfFirstPageJpeg.mockReset().mockResolvedValue(Buffer.from('jpeg'));
+    mockedPreview.writeJpeg.mockReset().mockResolvedValue('2026/12/lesson-preview-9-abc.jpg');
+    mockedExecute.mockReset().mockResolvedValue({ rowsAffected: 1 });
+    mockedQuery.mockReset();
+    (logger.error as jest.Mock).mockClear();
+  });
+
+  it('queues a generation, with the lesson key, when a lesson without image has a video', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+    }));
+
+    await CoverService.refreshLessonCover(TENANT, 3);
+
+    expect(mockedExecute).not.toHaveBeenCalled();
+    expect(mockedPreview.enqueue).toHaveBeenCalledWith(`${TENANT}:3`, expect.any(Function));
+  });
+
+  it('prefers the video over a PDF of the same lesson', async () => {
+    answerQueries(noImageAnswers({
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [PDF_QUERY]: [{ file_id: 11, storage_key: '2026/12/doc.pdf' }],
+    }));
+
+    await expect(CoverService.findPreviewSource(TENANT, 3)).resolves.toEqual({
+      fileId: 9,
+      storageKey: '2026/12/video.mp4',
+      kind: 'video',
+    });
+  });
+
+  it('uses the PDF page 1 when the lesson has no video', async () => {
+    answerQueries(noImageAnswers({
+      [PDF_QUERY]: [{ file_id: 11, storage_key: '2026/12/doc.pdf' }],
+    }));
+
+    await expect(CoverService.findPreviewSource(TENANT, 3)).resolves.toEqual({
+      fileId: 11,
+      storageKey: '2026/12/doc.pdf',
+      kind: 'pdf',
+    });
+  });
+
+  it('does not generate from a PDF when the lesson has a YouTube link', async () => {
+    answerQueries(noImageAnswers({
+      [PDF_QUERY]: [{ file_id: 11, storage_key: '2026/12/doc.pdf' }],
+      [YOUTUBE_QUERY]: [{ id: 4 }],
+    }));
+
+    await expect(CoverService.findPreviewSource(TENANT, 3)).resolves.toBeNull();
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('still generates from a video when the lesson has a YouTube link', async () => {
+    answerQueries(noImageAnswers({
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [YOUTUBE_QUERY]: [{ id: 4 }],
+    }));
+
+    await expect(CoverService.findPreviewSource(TENANT, 3)).resolves.toMatchObject({ kind: 'video' });
+  });
+
+  it('keeps the image over a preview when the lesson has an image', async () => {
+    answerQueries({
+      [IMAGE_QUERY]: [{ file_id: 5 }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+    });
+
+    await CoverService.refreshLessonCover(TENANT, 3);
+
+    expect(mockedExecute).toHaveBeenCalledWith(expect.stringContaining('cover_file_id IS NULL'), {
+      coverId: 5,
+      lessonId: 3,
+      tenantId: TENANT,
+    });
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('generates a JPEG from the video, stores it as a tenant file and sets the lesson cover', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [EXISTING_PREVIEW_QUERY]: [],
+      [INSERT_FILE_QUERY]: [{ id: 77 }],
+      [COURSE_FIRST_LESSON_QUERY]: [],
+    }));
+
+    await expect(CoverService.generatePreviewCover(TENANT, 3)).resolves.toBe(true);
+
+    expect(mockedPreview.videoFrameJpeg).toHaveBeenCalledWith('/uploads/2026/12/video.mp4');
+    expect(mockedPreview.writeJpeg).toHaveBeenCalledWith(expect.any(Buffer), 9);
+    const insert = mockedQuery.mock.calls.find(([sql]: [string]) => sql.includes(INSERT_FILE_QUERY));
+    expect(insert[1]).toMatchObject({ tenantId: TENANT, filename: 'lesson-preview-9.jpg' });
+    const update = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('SET cover_file_id = @previewId'));
+    expect(update[1]).toEqual({ previewId: 77, lessonId: 3, tenantId: TENANT });
+  });
+
+  it('reuses an existing preview of the same source instead of generating another', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [EXISTING_PREVIEW_QUERY]: [{ id: 55 }],
+      [COURSE_FIRST_LESSON_QUERY]: [],
+    }));
+
+    await expect(CoverService.generatePreviewCover(TENANT, 3)).resolves.toBe(true);
+
+    expect(mockedPreview.videoFrameJpeg).not.toHaveBeenCalled();
+    expect(mockedQuery.mock.calls.some(([sql]: [string]) => sql.includes(INSERT_FILE_QUERY))).toBe(false);
+    const update = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('SET cover_file_id = @previewId'));
+    expect(update[1]).toMatchObject({ previewId: 55 });
+  });
+
+  it('falls back to the PDF when the video yields no frame', async () => {
+    mockedPreview.videoFrameJpeg.mockResolvedValue(null);
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [PDF_QUERY]: [{ file_id: 11, storage_key: '2026/12/doc.pdf' }],
+    }));
+
+    await expect(CoverService.generatePreviewCover(TENANT, 3)).resolves.toBe(false);
+    expect(mockedPreview.pdfFirstPageJpeg).not.toHaveBeenCalled();
+  });
+
+  it('returns false and writes nothing when the tool produced no image', async () => {
+    mockedPreview.videoFrameJpeg.mockResolvedValue(null);
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [EXISTING_PREVIEW_QUERY]: [],
+    }));
+
+    await expect(CoverService.generatePreviewCover(TENANT, 3)).resolves.toBe(false);
+    expect(mockedPreview.writeJpeg).not.toHaveBeenCalled();
+    expect(mockedExecute).not.toHaveBeenCalled();
+  });
+
+  it('clears a stale preview whose source is no longer a content of the lesson, then derives again', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: 77 }],
+      [FILE_LOOKUP]: [{ filename: 'lesson-preview-9.jpg' }],
+      [SOURCE_IN_LESSON_QUERY]: [],
+      [COURSES_WITH_COVER_QUERY]: [{ id: 2 }],
+      [COURSE_COVER_QUERY]: [{ cover_file_id: null }],
+      [COURSE_FIRST_LESSON_QUERY]: [],
+    }));
+
+    await CoverService.refreshCoversForLesson(TENANT, 3);
+
+    const clearLesson = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('UPDATE lessons SET cover_file_id = NULL'));
+    expect(clearLesson[1]).toEqual({ lessonId: 3, tenantId: TENANT, previewId: 77 });
+    const clearCourses = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('UPDATE courses SET cover_file_id = NULL'));
+    expect(clearCourses[1]).toEqual({ tenantId: TENANT, previewId: 77 });
+    // The lesson has no other source, so nothing is queued and no stale cover remains.
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('keeps a preview whose source is still a content of the lesson', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: 77 }],
+      [FILE_LOOKUP]: [{ filename: 'lesson-preview-9.jpg' }],
+      [SOURCE_IN_LESSON_QUERY]: [{ id: 1 }],
+    }));
+
+    await CoverService.refreshLessonCover(TENANT, 3);
+
+    expect(mockedExecute).not.toHaveBeenCalled();
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('never touches a manually chosen cover, even when a video is in the lesson', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: 7 }],
+      [FILE_LOOKUP]: [{ filename: 'chosen-by-hand.jpg' }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+    }));
+
+    await CoverService.refreshLessonCover(TENANT, 3);
+
+    expect(mockedExecute).not.toHaveBeenCalled();
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('replaces a preview by a real image when the lesson gains one', async () => {
+    answerQueries({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: 77 }],
+      [FILE_LOOKUP]: [{ filename: 'lesson-preview-9.jpg' }],
+      [SOURCE_IN_LESSON_QUERY]: [{ id: 1 }],
+      [IMAGE_QUERY]: [{ file_id: 5 }],
+      [COURSES_WITH_COVER_QUERY]: [],
+    });
+
+    await CoverService.refreshLessonCover(TENANT, 3);
+
+    const clearLesson = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('UPDATE lessons SET cover_file_id = NULL'));
+    expect(clearLesson).toBeDefined();
+    const setImage = mockedExecute.mock.calls.find(([sql]: [string]) => sql.includes('IS NULL') && sql.includes('UPDATE lessons'));
+    expect(setImage[1]).toMatchObject({ coverId: 5 });
+  });
+
+  it('skips the queue in backfill mode so the caller can wait for the result', async () => {
+    answerQueries(noImageAnswers({
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+    }));
+
+    await CoverService.refreshLessonCover(TENANT, 3, 'skip');
+
+    expect(mockedPreview.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('counts generated previews in the backfill', async () => {
+    answerQueries({
+      'SELECT id, tenant_id FROM lessons': [{ id: 3, tenant_id: TENANT }],
+      'SELECT id, tenant_id FROM courses': [],
+      [LESSON_COVER_QUERY]: [{ cover_file_id: null }],
+      [VIDEO_QUERY]: [{ file_id: 9, storage_key: '2026/12/video.mp4' }],
+      [EXISTING_PREVIEW_QUERY]: [{ id: 55 }],
+      [COURSE_FIRST_LESSON_QUERY]: [],
+    });
+
+    await expect(CoverService.backfillAll()).resolves.toEqual({ lessons: 1, courses: 0, previews: 1 });
   });
 });

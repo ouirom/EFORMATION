@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { CoverChain } from '@/components/CoverChain'
+import { courseCoverSources } from '@/lib/courseCover'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -417,6 +419,14 @@ export default function AdminCoursesPage() {
                       <td className="p-4">
                         <div>
                           <div className="flex items-center gap-2">
+                            <div className="h-8 w-14 shrink-0 overflow-hidden rounded bg-muted">
+                              <CoverChain
+                                sources={courseCoverSources(course)}
+                                alt={course.title}
+                                className="h-full w-full"
+                                fallback={<BookOpen className="m-auto h-4 w-4 text-muted-foreground" />}
+                              />
+                            </div>
                             <p className="font-medium">{course.title}</p>
                             <Badge variant="outline" className="text-xs shrink-0">
                               {audienceScopeLabel(course.audienceScope, t)}

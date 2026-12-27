@@ -16,6 +16,8 @@ RUN npm run build -w backend
 FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# Command line tools for lesson cover previews: ffmpeg (video frame), pdftoppm (PDF page 1).
+RUN apk add --no-cache ffmpeg poppler-utils
 
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/

@@ -344,6 +344,32 @@
       "description": "{{name}} sera déconnecté(e) immédiatement de tous ses appareils et devra se reconnecter. Les liens de réinitialisation de mot de passe en cours ne fonctionneront plus."
     }
   },
+  "categoriesPage": {
+    "title": "Catégories",
+    "subtitle": "Gérez les catégories de formations et leurs images par défaut.",
+    "manageLink": "Gérer les images par défaut",
+    "tabs": {
+      "categories": "Catégories de cours",
+      "fileTypes": "Types de fichiers"
+    },
+    "categoriesIntro": "Image par défaut des cours de la catégorie, utilisée lorsqu'un cours n'a pas d'image propre.",
+    "fileTypesIntro": "Image par défaut des leçons selon le type de leur contenu. Elle sert après l'image de la leçon, celle du cours et celle de la catégorie.",
+    "categoryImageLabel": "Image par défaut de la catégorie",
+    "fileTypeImageLabel": "Image par défaut du type",
+    "imageHint": "JPG, PNG ou WebP, 5 Mo max.",
+    "fileTypes": {
+      "pdf": "PDF",
+      "docx": "Document Word (DOCX)",
+      "image": "Image",
+      "video_mp4": "Vidéo (MP4)",
+      "youtube_link": "Lien YouTube",
+      "text": "Texte"
+    },
+    "toasts": {
+      "coverSaved": "Image enregistrée",
+      "coverError": "Impossible d'enregistrer l'image"
+    }
+  },
   "courses": {
     "categories": {
       "undefined": "Non défini"

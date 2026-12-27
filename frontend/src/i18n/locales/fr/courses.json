@@ -45,6 +45,8 @@
     }
   },
   "detail": {
+    "lessonCompleted": "Leçon terminée",
+    "lessonLocked": "Inscrivez-vous à la formation pour accéder à cette leçon",
     "notFoundTitle": "Formation non trouvée",
     "notFoundHint": "Cette formation n'existe pas ou n'est pas accessible.",
     "backToCatalog": "Retour au catalogue",

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { body, param, validationResult } from 'express-validator';
 import { DatabaseService } from '../services/database.service';
+import { categoryCoverSql, courseFileTypeCoverSql, lessonFileTypeCoverSql } from '../services/cover-fallback';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
 import { andExternalCourseCondition, ExternalCatalogService } from '../services/external-catalog.service';
@@ -28,7 +29,9 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
     const ext = andExternalCourseCondition('c', req.user);
 
     const courseFavorites = await DatabaseService.query<any>(
-      `SELECT f.id, f.favoritable_id as item_id, f.created_at, c.public_id, c.title, c.cover_file_id
+      `SELECT f.id, f.favoritable_id as item_id, f.created_at, c.public_id, c.title, c.cover_file_id,
+              ${categoryCoverSql("c")} as category_cover_file_id,
+              ${courseFileTypeCoverSql("c")} as file_type_cover_file_id
        FROM favorites f
        JOIN courses c ON c.id = f.favoritable_id
        WHERE f.user_id = @userId AND f.tenant_id = @tenantId
@@ -40,7 +43,12 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
       `SELECT f.id, f.favoritable_id as item_id, f.created_at,
               l.public_id, l.title, l.type, l.duration_min, l.is_mandatory, l.cover_file_id,
               m.id as module_id, m.title as module_title,
-              m.course_id, c.public_id as course_public_id, c.title as course_title
+              m.course_id, c.public_id as course_public_id, c.title as course_title, c.cover_file_id as course_cover_file_id,
+              ${categoryCoverSql("c")} as category_cover_file_id,
+              ${lessonFileTypeCoverSql("l")} as file_type_cover_file_id,
+              (SELECT string_agg(ct.type, ',' ORDER BY ct.position, ct.id) FROM contents ct WHERE ct.lesson_id = l.id AND ct.tenant_id = @tenantId) as content_types,
+              (SELECT ct.url FROM contents ct WHERE ct.lesson_id = l.id AND ct.tenant_id = @tenantId AND ct.type = 'youtube_link' ORDER BY ct.position, ct.id LIMIT 1) as youtube_url,
+              (SELECT l2.cover_file_id FROM lessons l2 JOIN modules m2 ON l2.module_id = m2.id WHERE m2.course_id = c.id AND l2.tenant_id = @tenantId AND l2.deleted_at IS NULL AND l2.cover_file_id IS NOT NULL ORDER BY m2.position, l2.position LIMIT 1) as sibling_cover_file_id
        FROM favorites f
        JOIN lessons l ON l.id = f.favoritable_id
        JOIN modules m ON m.id = l.module_id
@@ -59,6 +67,10 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
         title: row.title,
         coverFileId: row.cover_file_id ?? null,
         cover_file_id: row.cover_file_id ?? null,
+        categoryCoverFileId: row.category_cover_file_id ?? null,
+        category_cover_file_id: row.category_cover_file_id ?? null,
+        fileTypeCoverFileId: row.file_type_cover_file_id ?? null,
+        file_type_cover_file_id: row.file_type_cover_file_id ?? null,
         createdAt: row.created_at,
       })),
       ...lessonFavorites.map((row: any) => ({
@@ -77,6 +89,16 @@ router.get('/', authenticate, async (req: AuthRequest, res, next) => {
         courseId: row.course_id,
         coursePublicId: row.course_public_id,
         courseTitle: row.course_title,
+        courseCoverFileId: row.course_cover_file_id ?? null,
+        course_cover_file_id: row.course_cover_file_id ?? null,
+        categoryCoverFileId: row.category_cover_file_id ?? null,
+        category_cover_file_id: row.category_cover_file_id ?? null,
+        fileTypeCoverFileId: row.file_type_cover_file_id ?? null,
+        file_type_cover_file_id: row.file_type_cover_file_id ?? null,
+        youtube_url: row.youtube_url ?? null,
+        sibling_cover_file_id: row.sibling_cover_file_id ?? null,
+        contentTypes: row.content_types ?? null,
+        content_types: row.content_types ?? null,
         createdAt: row.created_at,
       })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

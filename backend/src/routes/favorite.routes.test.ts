@@ -160,6 +160,32 @@ describe('GET /favorites', () => {
     expect(response.body.data[0]).toMatchObject({ type: 'lesson', itemId: 25, title: 'Leçon Y', courseId: 19, courseTitle: 'Cours Y' });
     expect(response.body.data[1]).toMatchObject({ type: 'course', itemId: 5, title: 'Cours X' });
   });
+
+  it('returns the course cover and content types of favorited lessons for the poster display', async () => {
+    mockedQuery.mockImplementation((query: string) => {
+      if (query.includes('FROM users WHERE id = @id')) return Promise.resolve([mockAuthLookup()]);
+      if (query.includes('JOIN modules m')) {
+        return Promise.resolve([{
+          id: 2, item_id: 25, created_at: '2026-01-02T00:00:00Z', title: 'Leçon Y', course_id: 19, course_title: 'Cours Y',
+          course_cover_file_id: 77, content_types: 'video_mp4,pdf',
+        }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const response = await request(makeApp())
+      .get('/favorites')
+      .set('Authorization', `Bearer ${agentToken}`);
+
+    const lessonQuery = mockedQuery.mock.calls.find(([q]: [string]) => q.includes('JOIN modules m') && q.includes('FROM favorites f'))?.[0] as string;
+    expect(lessonQuery).toContain('c.cover_file_id as course_cover_file_id');
+    expect(lessonQuery).toContain("string_agg(ct.type, ',' ORDER BY ct.position, ct.id)");
+    expect(response.body.data[0]).toMatchObject({
+      type: 'lesson',
+      courseCoverFileId: 77,
+      contentTypes: 'video_mp4,pdf',
+    });
+  });
 });
 
 describe('favorites of external participants (reserved catalogue)', () => {

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth.middleware';
 import { DatabaseService } from '../services/database.service';
-import { BadRequestError, NotFoundError } from '../middleware/error.middleware';
+import { BadRequestError } from '../middleware/error.middleware';
 import { AIService } from '../services/ai.service';
 import { db } from '../database/db-helpers';
 import { andExternalCourseCondition, guardExternalCatalog } from '../services/external-catalog.service';

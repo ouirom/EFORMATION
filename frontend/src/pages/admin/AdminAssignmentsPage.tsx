@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { api } from '@/services/api'
 import { CourseCategory, useCategoryLabel, useCourseCategories } from '@/lib/categories'
 import { dateLocale } from '@/lib/utils'
@@ -423,6 +424,9 @@ export default function AdminAssignmentsPage() {
                 <Tag className="h-5 w-5" />
                 {t('assignments.categoriesPanel.title')}
               </CardTitle>
+              <Link to="/admin/categories" className="text-sm text-primary underline-offset-4 hover:underline">
+                {t('categoriesPage.manageLink')}
+              </Link>
               <Button onClick={() => openCategoryDialog()}>
                 <Plus className="h-4 w-4 mr-2" />
                 {t('assignments.categoriesPanel.newCategory')}

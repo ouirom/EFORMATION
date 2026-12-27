@@ -1,4 +1,5 @@
 import { DatabaseService } from './database.service';
+import { categoryCoverSql, courseFileTypeCoverSql, lessonFileTypeCoverSql } from './cover-fallback';
 import { db } from '../database/db-helpers';
 import { Course, Module, Lesson, Content, AudienceScope, PaginationParams, FilterParams } from '../types';
 import { NotFoundError, ForbiddenError } from '../middleware/error.middleware';
@@ -73,7 +74,9 @@ export class CourseService {
       `SELECT c.*, u.display_name as creator_name,
               (SELECT COUNT(*) FROM modules WHERE course_id = c.id) as module_count,
               (SELECT AVG(CAST(rating AS FLOAT)) FROM course_evaluations WHERE course_id = c.id) as avg_rating,
-              (SELECT COUNT(*) FROM course_evaluations WHERE course_id = c.id) as review_count
+              (SELECT COUNT(*) FROM course_evaluations WHERE course_id = c.id) as review_count,
+              ${categoryCoverSql('c')} as category_cover_file_id,
+              ${courseFileTypeCoverSql('c')} as file_type_cover_file_id
        FROM courses c
        LEFT JOIN users u ON c.created_by = u.id
        WHERE c.id = @courseId AND c.tenant_id = @tenantId AND c.deleted_at IS NULL`,
@@ -100,6 +103,10 @@ export class CourseService {
       visibleToExternals: !!course.visible_to_externals,
       coverFileId: course.cover_file_id ?? null,
       cover_file_id: course.cover_file_id ?? null,
+      categoryCoverFileId: course.category_cover_file_id ?? null,
+      category_cover_file_id: course.category_cover_file_id ?? null,
+      fileTypeCoverFileId: course.file_type_cover_file_id ?? null,
+      file_type_cover_file_id: course.file_type_cover_file_id ?? null,
       createdBy: course.created_by,
       createdAt: course.created_at,
       updatedAt: course.updated_at,
@@ -193,6 +200,8 @@ export class CourseService {
               (SELECT AVG(CAST(rating AS FLOAT)) FROM course_evaluations WHERE course_id = c.id) as avg_rating,
               (SELECT COUNT(*) FROM course_evaluations WHERE course_id = c.id) as review_count,
               (SELECT COUNT(*) FROM course_assignments WHERE course_id = c.id) as enrolled_count,
+              ${categoryCoverSql('c')} as category_cover_file_id,
+              ${courseFileTypeCoverSql('c')} as file_type_cover_file_id,
               (SELECT COUNT(*) FROM lessons l JOIN modules m ON m.course_id = c.id AND l.module_id = m.id WHERE l.deleted_at IS NULL) as lessons_count
        FROM courses c
        LEFT JOIN users u ON c.created_by = u.id
@@ -218,6 +227,10 @@ export class CourseService {
         visibleToExternals: !!course.visible_to_externals,
         coverFileId: course.cover_file_id ?? null,
         cover_file_id: course.cover_file_id ?? null,
+        categoryCoverFileId: course.category_cover_file_id ?? null,
+        category_cover_file_id: course.category_cover_file_id ?? null,
+        fileTypeCoverFileId: course.file_type_cover_file_id ?? null,
+        file_type_cover_file_id: course.file_type_cover_file_id ?? null,
         createdBy: course.created_by,
         createdAt: course.created_at,
         updatedAt: course.updated_at,
@@ -402,7 +415,12 @@ export class CourseService {
     const lessons = await DatabaseService.query<any>(
       `SELECT l.id, l.public_id, l.title, l.type, l.duration_min, l.position, l.is_mandatory, l.cover_file_id,
               m.id as module_id, m.title as module_title,
-              c.id as course_id, c.public_id as course_public_id, c.title as course_title,
+              c.id as course_id, c.public_id as course_public_id, c.title as course_title, c.cover_file_id as course_cover_file_id,
+              (SELECT string_agg(ct.type, ',' ORDER BY ct.position, ct.id) FROM contents ct WHERE ct.lesson_id = l.id AND ct.tenant_id = @tenantId) as content_types,
+              (SELECT ct.url FROM contents ct WHERE ct.lesson_id = l.id AND ct.tenant_id = @tenantId AND ct.type = 'youtube_link' ORDER BY ct.position, ct.id LIMIT 1) as youtube_url,
+              (SELECT l2.cover_file_id FROM lessons l2 JOIN modules m2 ON l2.module_id = m2.id WHERE m2.course_id = c.id AND l2.tenant_id = @tenantId AND l2.deleted_at IS NULL AND l2.cover_file_id IS NOT NULL ORDER BY m2.position, l2.position LIMIT 1) as sibling_cover_file_id,
+              ${categoryCoverSql('c')} as category_cover_file_id,
+              ${lessonFileTypeCoverSql('l')} as file_type_cover_file_id,
               lp.status as progress_status, lp.progress_percent, lp.time_spent_seconds, lp.last_accessed_at
        FROM lessons l
        JOIN modules m ON l.module_id = m.id
@@ -569,7 +587,10 @@ export class CourseService {
     moduleIds.forEach((id, i) => { moduleParams[`moduleId${i}`] = id; });
 
     const allLessons = await DatabaseService.query<any>(
-      `SELECT * FROM lessons WHERE module_id IN (${modulePlaceholders}) AND tenant_id = @tenantId AND deleted_at IS NULL ORDER BY module_id, position`,
+      `SELECT l.*, ${lessonFileTypeCoverSql('l')} as file_type_cover_file_id
+       FROM lessons l
+       WHERE l.module_id IN (${modulePlaceholders}) AND l.tenant_id = @tenantId AND l.deleted_at IS NULL
+       ORDER BY l.module_id, l.position`,
       moduleParams
     );
 

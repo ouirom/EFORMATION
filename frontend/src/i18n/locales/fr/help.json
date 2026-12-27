@@ -43,7 +43,9 @@
         "La section des formations obligatoires montre votre avancement et signale les échéances proches ou dépassées.",
         "Le catalogue en bas de page regroupe vos formations en cours, obligatoires, recommandées, terminées et favorites.",
         "Cliquez sur \"Continuer\" pour reprendre une formation là où vous vous êtes arrêté.",
-        "Le classement ne compare que les collaborateurs de l'organisation (toute l'organisation, votre direction ou votre service selon son réglage) ; il n'est pas affiché aux intervenants externes."
+        "Le classement ne compare que les collaborateurs de l'organisation (toute l'organisation, votre direction ou votre service selon son réglage) ; il n'est pas affiché aux intervenants externes.",
+        "Les leçons s'affichent en cartes avec leur image : le badge en bas de la carte indique les types de contenu (vidéo, PDF, Word, image, texte), la durée et votre avancement.",
+        "Le sélecteur au-dessus des leçons permet de choisir l'affichage : Vitrine (grille avec image), Magazine (liste) ou Affiche (par défaut). Votre choix est mémorisé et s'applique aussi au catalogue des leçons."
       ]
     },
     "courses": {
@@ -61,7 +63,8 @@
         "Cliquez sur \"S'inscrire\" pour rejoindre la formation avant de commencer une leçon.",
         "Consultez le programme, les objectifs et les avis avant de commencer.",
         "Suivez votre progression module par module dans l'onglet \"Progression\".",
-        "Un certificat de réussite est délivré à la fin si la formation le propose."
+        "Un certificat de réussite est délivré à la fin si la formation le propose.",
+        "Chaque leçon affiche une vignette, ses types de contenu et une coche une fois terminée ; un cadenas indique qu'il faut vous inscrire pour y accéder."
       ]
     },
     "lessons": {
@@ -69,7 +72,9 @@
       "tips": [
         "Retrouvez toutes vos leçons dans un seul catalogue, tous cours confondus.",
         "Filtrez par onglet : \"En cours\", \"Obligatoires\" ou \"Toutes\".",
-        "Recherchez une leçon par titre, ou filtrez par cours si vous suivez plusieurs formations."
+        "Recherchez une leçon par titre, ou filtrez par cours si vous suivez plusieurs formations.",
+        "Chaque leçon est présentée sous forme de carte avec son image. Les icônes et puces indiquent les types de contenu qu'elle contient (vidéo, PDF, Word, image, texte).",
+        "Le sélecteur « Vitrine », « Magazine » ou « Affiche » change la présentation des leçons ; votre choix est mémorisé sur cet appareil."
       ]
     },
     "lesson": {
@@ -78,7 +83,8 @@
         "Le contenu de la leçon (vidéo, document ou lien) s'affiche dans cette page.",
         "Marquez la leçon comme terminée pour faire progresser votre suivi. Si un temps minimum est demandé, le bouton indique combien de minutes il vous reste à passer sur la leçon.",
         "Si la leçon comporte un quiz, il se débloque une fois la leçon terminée ; le score requis est indiqué.",
-        "Les onglets « Ressources », « Mes notes » et « Commentaires » permettent de télécharger les documents, de prendre des notes personnelles et d'échanger avec les autres apprenants."
+        "Les onglets « Ressources », « Mes notes » et « Commentaires » permettent de télécharger les documents, de prendre des notes personnelles et d'échanger avec les autres apprenants.",
+        "Le menu latéral liste les leçons du cours avec une vignette et leurs types de contenu ; la leçon en cours est surlignée."
       ]
     },
     "lessonQuizzes": {
@@ -276,6 +282,16 @@
         "Les intervenants externes sont masqués par défaut : ils se gèrent dans Administration > Intervenants externes (demandes, invitations, fin d'accès). Cochez « Inclure les intervenants externes » ou filtrez sur le rôle « Externe » pour les voir ici."
       ]
     },
+    "adminCategories": {
+      "title": "Catégories",
+      "tips": [
+        "Gérez ici les catégories de formations : créez, renommez ou supprimez-les. Une catégorie utilisée par des cours ne peut pas être supprimée.",
+        "Ajoutez une image par défaut à une catégorie : elle sert aux cours de cette catégorie qui n'ont pas d'image propre.",
+        "Chaque type de fichier (PDF, Word, image, vidéo MP4, lien YouTube, texte) a une image par défaut, utilisée pour les leçons de ce type.",
+        "Ordre des images d'une leçon : son image, la vignette YouTube, l'image d'une autre leçon du cours, l'image du cours, puis celle de la catégorie, et enfin celle du type de fichier.",
+        "Seules les images JPG, PNG ou WebP sont acceptées (5 Mo max)."
+      ]
+    },
     "adminCourses": {
       "title": "Gestion des cours",
       "tips": [
@@ -285,7 +301,7 @@
         "Le menu d'actions permet aussi de dupliquer ou supprimer une formation.",
         "« Portée d'audience » limite qui peut voir et suivre la formation : « Général » (toute l'organisation), ou une entreprise, filiale, direction, service ou un rôle.",
         "« Visible par les intervenants externes » (formulaire d'édition) ouvre la formation aux intervenants externes ; un badge « Externes » la signale dans la liste. Par défaut, les externes ne voient aucune formation, sauf celles où ils sont déjà inscrits ou qui leur sont attribuées.",
-        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu (première image de la leçon)."
+        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu : première image de la leçon, sinon une capture générée de sa première vidéo ou de la première page de son PDF (pas de capture de PDF si la leçon a un lien YouTube)."
       ]
     },
     "adminCourseEdit": {
@@ -296,7 +312,7 @@
         "Chaque leçon peut être obligatoire, afficher une vérification de présence (« êtes-vous toujours là ? ») à un pourcentage de sa durée, remettre à zéro le temps passé à la réouverture ou autoriser le téléchargement de son document.",
         "Ajoutez des quiz à une leçon et gérez leurs questions depuis cette page.",
         "L'onglet \"Paramètres\" renvoie vers la gestion des informations générales du cours.",
-        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu (première image de la leçon).",
+        "Ajoutez une image de couverture ; sans image, elle est choisie automatiquement dans le contenu : première image de la leçon, sinon une capture générée de sa première vidéo ou de la première page de son PDF (pas de capture de PDF si la leçon a un lien YouTube).",
         "Vous pouvez joindre une image à chaque question."
       ]
     },

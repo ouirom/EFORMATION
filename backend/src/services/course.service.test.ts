@@ -200,6 +200,14 @@ describe('CourseService.getLessonCatalog published filter', () => {
     await CourseService.getLessonCatalog(10, { id: 1, role }, options);
     expect(catalogQuery()).not.toContain('c.is_published');
   });
+
+  it('selects the course cover and the lesson content types for the poster catalog', async () => {
+    await CourseService.getLessonCatalog(10, { id: 5, role: 'agent' }, options);
+    const query = catalogQuery();
+    expect(query).toContain('c.cover_file_id as course_cover_file_id');
+    expect(query).toContain("string_agg(ct.type, ',' ORDER BY ct.position, ct.id)");
+    expect(query).toContain('FROM contents ct WHERE ct.lesson_id = l.id AND ct.tenant_id = @tenantId) as content_types');
+  });
 });
 
 describe('CourseService.findAll category filter', () => {

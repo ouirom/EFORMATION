@@ -583,6 +583,11 @@ router.get('/:id', authenticate, async (req: AuthRequest, res, next) => {
       throw NotFoundError('Attempt');
     }
 
+    // Same visibility rule as GET /attempts/user/:userId: the owner, or a user the
+    // requester may view in the hierarchy. Without this any tenant member could read
+    // another learner's answers (and correct answers once graded) by id.
+    await resolveViewableUserId(req.user!, String(attempts[0].user_id));
+
     // Get answers with correct answers if submitted
     const showAnswers = attempts[0].status === 'graded';
     

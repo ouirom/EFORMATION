@@ -15,6 +15,9 @@ interface ExtendedAPI extends AxiosInstance {
     createCategory: (name: string) => Promise<any>;
     updateCategory: (code: string, name: string | null) => Promise<any>;
     deleteCategory: (code: string) => Promise<any>;
+    setCategoryCover: (code: string, coverFileId: number | null) => Promise<any>;
+    getFileTypeCovers: () => Promise<any[]>;
+    setFileTypeCover: (contentType: string, coverFileId: number | null) => Promise<any>;
     enroll: (courseId: number) => Promise<any>;
     getMyEnrollments: () => Promise<any[]>;
     create: (data: any) => Promise<any>;
@@ -315,6 +318,9 @@ api.courses = {
   createCategory: (name: string) => api.post('/courses/categories', { name }).then(r => r.data.data),
   updateCategory: (code: string, name: string | null) => api.put(`/courses/categories/${encodeURIComponent(code)}`, { name }).then(r => r.data.data),
   deleteCategory: (code: string) => api.delete(`/courses/categories/${encodeURIComponent(code)}`).then(r => r.data),
+  setCategoryCover: (code: string, coverFileId: number | null) => api.put(`/courses/categories/${encodeURIComponent(code)}/cover`, { coverFileId }).then(r => r.data.data),
+  getFileTypeCovers: () => api.get('/courses/file-type-covers').then(r => r.data.data || []),
+  setFileTypeCover: (contentType: string, coverFileId: number | null) => api.put(`/courses/file-type-covers/${encodeURIComponent(contentType)}`, { coverFileId }).then(r => r.data.data),
   enroll: (courseId: number) => api.post('/enrollments', { courseId }).then(r => r.data.data),
   getMyEnrollments: () => api.get('/enrollments/my').then(r => r.data.data || []),
   create: (data: any) => api.post('/courses', data).then(r => r.data.data),
